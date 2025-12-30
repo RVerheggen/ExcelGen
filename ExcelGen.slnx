@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/ExcelGen.Generator/ExcelGen.Generator.csproj" />
+  <Project Path="src/ExcelGen.Abstractions/ExcelGen.Abstractions.csproj" />
+  <Project Path="src/ExcelGen.Runtime/ExcelGen.Runtime.csproj" />
+  <Project Path="src/ExcelGen.Samples/ExcelGen.Samples.csproj" />
+</Solution>
