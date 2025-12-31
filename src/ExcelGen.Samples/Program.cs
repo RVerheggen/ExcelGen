@@ -12,6 +12,8 @@ var people = new List<Person>
     new Person { Name = "Bob", BirthDate = new DateTime(1990,6,7), Salary = 60000m }
 };
 
+// people.ToExcel().SaveAs("people2.xlsx");
+
 var wb = WorkbookFactory.Create();           // returns ExcelWorkbook (public wrapper)
 // This method will be generated into this project by the generator:
 wb.AddSheet("People", people);

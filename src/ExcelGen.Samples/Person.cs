@@ -2,13 +2,13 @@
 
 namespace ExcelGen.Samples;
 
-[ExcelClass(AutoSizeColumns = true, FontSize = 11)]
+[ExcelClass(AutoSizeColumns = true, FontSize = 13)]
 public partial class Person
 {
     [ExcelColumn(ColumnName = "Full Name", Width = 25)]
     public required string Name { get; set; }
 
-    [ExcelColumn(Format = "yyyy-MM-dd")]
+    [ExcelColumn(Format = "dd-MM-yyyy")]
     public DateTime BirthDate { get; set; }
 
     [ExcelColumn]
