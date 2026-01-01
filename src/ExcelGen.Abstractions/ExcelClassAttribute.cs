@@ -29,8 +29,7 @@ public sealed class ExcelClassAttribute : Attribute
     public WrapText WrapText { get; set; } = WrapText.None;
 
     /// <summary>
-    /// Background color for the header row.
+    /// Header background color as hex string. Can use constants from <see cref="ExcelColorConstants"/>.
     /// </summary>
-    public ExcelColor HeaderBackgroundColor { get; set; }
-        = default; // defaults to (0,0,0) unless overridden
+    public string HeaderBackgroundColor { get; set; } = ExcelColorConstants.White;
 }

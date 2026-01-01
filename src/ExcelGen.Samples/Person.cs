@@ -2,7 +2,7 @@
 
 namespace ExcelGen.Samples;
 
-[ExcelClass(AutoSizeColumns = true, FontSize = 13)]
+[ExcelClass(AutoSizeColumns = true, FontSize = 13, HeaderBackgroundColor =  ExcelColorConstants.Cyan)]
 public partial class Person
 {
     [ExcelColumn(ColumnName = "Full Name", Width = 25)]

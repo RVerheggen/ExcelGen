@@ -1,10 +1,11 @@
-﻿using System;
+﻿using System.Runtime.InteropServices;
 
 namespace ExcelGen.Abstractions;
 
 /// <summary>
 /// Represents an RGB color used for Excel styling.
 /// </summary>
+[StructLayout(LayoutKind.Sequential)]
 public readonly struct ExcelColor(byte r, byte g, byte b)
 {
     public byte R { get; } = r;
