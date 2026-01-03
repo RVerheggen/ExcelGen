@@ -3,9 +3,9 @@
 namespace ExcelGen.Samples;
 
 [ExcelClass(AutoSizeColumns = true, FontSize = 13, HeaderBackgroundColor =  ExcelColorConstants.Cyan)]
-public partial class Person
+public class Person
 {
-    [ExcelColumn(ColumnName = "Full Name", Width = 25)]
+    [ExcelColumn(ColumnName = "Full Name", Width = 50)]
     public required string Name { get; set; }
 
     [ExcelColumn(Format = "dd-MM-yyyy")]

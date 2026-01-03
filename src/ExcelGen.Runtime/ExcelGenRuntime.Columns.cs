@@ -10,7 +10,7 @@ public static partial class ExcelGenRuntime
     /// <summary>
     /// Set column width by Excel character units.
     /// </summary>
-    public static void SetColumnWidthChars(ExcelWorksheet worksheet, int col, double widthInCharUnits)
+    public static void SetColumnWidth(ExcelWorksheet worksheet, int col, double widthInCharUnits)
     {
         var ws = WorkbookFactory.UnwrapWorksheet(worksheet);
         ws.Column(col).Width = widthInCharUnits;

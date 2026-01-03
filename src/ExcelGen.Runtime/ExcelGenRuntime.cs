@@ -33,12 +33,6 @@ public static partial class ExcelGenRuntime
         c.Style.Font.Bold = true;
     }
 
-    public static void SetColumnWidth(ExcelWorksheet worksheet, int col, double width)
-    {
-        var ws = WorkbookFactory.UnwrapWorksheet(worksheet);
-        ws.Column(col).Width = width;
-    }
-
     public static void SetCellNumberFormat(ExcelWorksheet worksheet, int row, int col, string format)
     {
         var ws = WorkbookFactory.UnwrapWorksheet(worksheet);
