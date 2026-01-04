@@ -30,6 +30,11 @@ public sealed class ExcelColumnAttribute : Attribute
     public double Width { get; set; }
 
     /// <summary>
+    /// Column order (lower = earlier). Use -1 to mean "unspecified".
+    /// </summary>
+    public int Order { get; set; } = -1;
+    
+    /// <summary>
     /// Horizontal alignment of the cell contents.
     /// </summary>
     public ExcelHorizontalAlignment HorizontalAlignment { get; set; }
