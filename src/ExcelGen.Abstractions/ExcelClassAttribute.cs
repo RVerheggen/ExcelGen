@@ -11,7 +11,7 @@ public sealed class ExcelClassAttribute : Attribute
     /// <summary>
     /// Whether columns should be auto-sized after writing data.
     /// </summary>
-    public bool AutoSizeColumns { get; set; }
+    public bool AutoSizeColumns { get; set; } = false;
 
     /// <summary>
     /// Default font size for the worksheet.
@@ -32,4 +32,9 @@ public sealed class ExcelClassAttribute : Attribute
     /// Header background color as hex string. Can use constants from <see cref="ExcelColorConstants"/>.
     /// </summary>
     public string HeaderBackgroundColor { get; set; } = ExcelColorConstants.White;
+
+    /// <summary>
+    /// Allows gaps in column ordering without diagnostics.
+    /// </summary>
+    public bool AllowOrderGaps { get; set; } = false;
 }

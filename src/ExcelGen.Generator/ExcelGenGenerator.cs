@@ -141,9 +141,9 @@ public class ExcelGenGenerator : IIncrementalGenerator
                 Property = p,
                 Order = GetExcelColumnOrder(p)
             })
-            .Where(x => x.Order.HasValue)
+            .Where(x => x.Order is >= 0)
             .GroupBy(x => x.Order!.Value)
-            .Where(g => g.Count() > 1);
+            .Where(g => g.Skip(1).Any());
 
         foreach (var dup in ordered)
         {
@@ -155,12 +155,21 @@ public class ExcelGenGenerator : IIncrementalGenerator
                     type.Name));
         }
 
-        // EXCELGEN006 (column order below 0)
+        // EXCELGEN006 (explicit negative column order)
         foreach (var prop in props)
         {
-            var order = GetExcelColumnOrder(prop);
+            var attr = prop.GetAttributes()
+                .FirstOrDefault(a =>
+                    string.Equals(
+                        a.AttributeClass?.ToDisplayString(),
+                        ExcelColumnAttributeName,
+                        StringComparison.OrdinalIgnoreCase));
 
-            if (order < 0)
+            var orderStr = GetAttributeNamedArgument(attr, "Order");
+
+            if (orderStr != null &&
+                int.TryParse(orderStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out var order) &&
+                order < 0)
             {
                 spc.ReportDiagnostic(
                     Diagnostic.Create(
@@ -169,6 +178,60 @@ public class ExcelGenGenerator : IIncrementalGenerator
                         prop.Name,
                         type.Name,
                         order));
+            }
+        }
+
+        // EXCELGEN008 (real order gaps)
+        var allowGaps = GetAllowOrderGaps(type);
+
+        if (!allowGaps)
+        {
+            var columns = props
+                .Select((p, index) => new ExcelColumnInfo(
+                    Property: p,
+                    ExplicitOrder: GetExcelColumnOrder(p),
+                    DeclarationIndex: index))
+                .ToList();
+            
+            var explicitCols = columns
+                .Where(c => c.ExplicitOrder is >= 0)
+                .OrderBy(c => c.ExplicitOrder!.Value)
+                .ToArray();
+
+            if (explicitCols.Length >= 2)
+            {
+                var implicitCount = columns.Count(c => c.ExplicitOrder is null);
+
+                var missing = new List<int>();
+
+                for (int i = 0; i < explicitCols.Length - 1; i++)
+                {
+                    var current = explicitCols[i].ExplicitOrder!.Value;
+                    var next = explicitCols[i + 1].ExplicitOrder!.Value;
+
+                    var gapSize = next - current - 1;
+                    if (gapSize <= 0)
+                        continue;
+
+                    // implicit columns can fill gaps left-to-right
+                    var filled = Math.Min(gapSize, implicitCount);
+                    implicitCount -= filled;
+
+                    for (int g = 0; g < gapSize - filled; g++)
+                    {
+                        missing.Add(current + 1 + filled + g);
+                    }
+                }
+
+                if (missing.Count > 0)
+                {
+                    spc.ReportDiagnostic(
+                        Diagnostic.Create(
+                            ExcelGenDiagnostics.ColumnOrderGap,
+                            type.Locations.FirstOrDefault(),
+                            type.Name,
+                            string.Join(", ", missing)));
+                }
             }
         }
     }
@@ -374,14 +437,6 @@ public class ExcelGenGenerator : IIncrementalGenerator
             var header = GetExcelColumnName(p);
             statements.Add(ParseStatement(
                 $"ExcelGenRuntime.SetHeaderCell(ws, 1, {col}, {Literal(header)});"));
-
-            var width = GetExcelColumnWidth(p);
-            if (width != null)
-            {
-                statements.Add(ParseStatement(
-                    $"ExcelGenRuntime.SetColumnWidth(ws, {col}, {width});"));
-            }
-
             col++;
         }
 
@@ -686,8 +741,9 @@ public class ExcelGenGenerator : IIncrementalGenerator
             .OfType<IPropertySymbol>()
             .Where(p =>
                 !p.IsStatic &&
-                p.GetMethod != null &&
-                p.DeclaredAccessibility == Accessibility.Public)
+                p is { GetMethod: not null, DeclaredAccessibility: Accessibility.Public } &&
+                p.GetAttributes().Any(a => string.Equals(a.AttributeClass?.ToDisplayString(),
+                    ExcelColumnAttributeName, StringComparison.OrdinalIgnoreCase)))
             .Select((p, index) => new ExcelColumnInfo(
                 Property: p,
                 ExplicitOrder: GetExcelColumnOrder(p),
@@ -706,9 +762,17 @@ public class ExcelGenGenerator : IIncrementalGenerator
             .OrderBy(c => c.DeclarationIndex)
             .ToList();
 
-        // Step 3: combine
+        // Step 3: combine, normalize implicit orders after last explicit
+        var nextOrder = explicitOrdered.Any()
+            ? explicitOrdered.Max(c => c.ExplicitOrder!.Value) + 1
+            : 1;
+
+        var normalizedImplicit = implicitOrdered
+            .Select(c => c with { ExplicitOrder = nextOrder++ });
+
         return explicitOrdered
-            .Concat(implicitOrdered)
+            .Concat(normalizedImplicit)
+            .OrderBy(c => c.ExplicitOrder)
             .Select(c => c.Property)
             .ToArray();
     }
@@ -745,6 +809,17 @@ public class ExcelGenGenerator : IIncrementalGenerator
 
         return null;
     }
+    
+    private static bool GetAllowOrderGaps(INamedTypeSymbol type)
+    {
+        var value = GetClassAttributeNamedArgument(
+            type,
+            ExcelClassAttributeName,
+            "AllowOrderGaps");
+
+        return bool.TryParse(value, out var b) && b;
+    }
+
 
     private static string? GetExcelFormat(IPropertySymbol property)
     {

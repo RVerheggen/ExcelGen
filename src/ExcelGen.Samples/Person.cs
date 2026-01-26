@@ -11,6 +11,6 @@ public class Person
     [ExcelColumn(Format = "dd-MM-yyyy")]
     public DateTime BirthDate { get; set; }
 
-    [ExcelColumn]
+    [ExcelColumn(Order = 2)]
     public decimal Salary { get; set; }
 }

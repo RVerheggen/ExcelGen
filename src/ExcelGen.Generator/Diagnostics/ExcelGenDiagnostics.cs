@@ -62,4 +62,14 @@ internal static class ExcelGenDiagnostics
             Category,
             DiagnosticSeverity.Warning,
             isEnabledByDefault: true);
+    
+    public static readonly DiagnosticDescriptor ColumnOrderGap =
+        new(
+            id: "EXCELGEN008",
+            title: "Column order gap detected",
+            messageFormat:
+            "Column order gap detected in type '{0}'. Missing order(s): {1}.",
+            category: "ExcelGen",
+            DiagnosticSeverity.Warning,
+            isEnabledByDefault: true);
 }
