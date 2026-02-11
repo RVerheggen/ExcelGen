@@ -1,9 +1,7 @@
 ﻿using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Text;
 using ExcelGen.Generator.Diagnostics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -190,9 +188,10 @@ public class ExcelGenGenerator : IIncrementalGenerator
                 .Select((p, index) => new ExcelColumnInfo(
                     Property: p,
                     ExplicitOrder: GetExcelColumnOrder(p),
-                    DeclarationIndex: index))
+                    DeclarationIndex: index,
+                    ExcelIndex: index))
                 .ToList();
-            
+
             var explicitCols = columns
                 .Where(c => c.ExplicitOrder is >= 0)
                 .OrderBy(c => c.ExplicitOrder!.Value)
@@ -399,8 +398,10 @@ public class ExcelGenGenerator : IIncrementalGenerator
         var headerColor = GetExcelColorHex(type, ExcelClassAttributeName, "HeaderBackgroundColor");
         if (headerColor is { } c)
         {
+            var lastColumn = GetLastExcelColumnIndex(type);
+
             body.Add(ParseStatement(
-                $"ExcelGenRuntime.SetHeaderBackgroundColor(ws, {c.R}, {c.G}, {c.B});"));
+                $"ExcelGenRuntime.SetHeaderBackgroundColor(ws, {c.R}, {c.G}, {c.B}, {lastColumn});"));
         }
 
         // --- AutoSizeColumns ---
@@ -429,15 +430,14 @@ public class ExcelGenGenerator : IIncrementalGenerator
     private static MethodDeclarationSyntax CreateWriteHeaderMethod(INamedTypeSymbol type)
     {
         var statements = new List<StatementSyntax>();
-        var props = GetOrderedExcelProperties(type);
+        var columns = GetOrderedExcelColumns(type);
 
-        int col = 1;
-        foreach (var p in props)
+        foreach (var c in columns)
         {
-            var header = GetExcelColumnName(p);
+            var header = GetExcelColumnName(c.Property);
+
             statements.Add(ParseStatement(
-                $"ExcelGenRuntime.SetHeaderCell(ws, 1, {col}, {Literal(header)});"));
-            col++;
+                $"ExcelGenRuntime.SetHeaderCell(ws, 1, {c.ExcelIndex}, {Literal(header)});"));
         }
 
         return SimpleVoidMethod(
@@ -446,14 +446,17 @@ public class ExcelGenGenerator : IIncrementalGenerator
             statements);
     }
 
+
     private static MethodDeclarationSyntax CreateWriteRowMethod(INamedTypeSymbol type)
     {
         var statements = new List<StatementSyntax>();
-        var props = GetOrderedExcelProperties(type);
+        var columns = GetOrderedExcelColumns(type);
 
-        int col = 1;
-        foreach (var p in props)
+        foreach (var c in columns)
         {
+            var p = c.Property;
+            var col = c.ExcelIndex;
+
             statements.Add(ParseStatement(
                 $"ExcelGenRuntime.SetCellValue(ws, rowIndex, {col}, item.{p.Name});"));
 
@@ -464,7 +467,7 @@ public class ExcelGenGenerator : IIncrementalGenerator
                     $"ExcelGenRuntime.SetCellNumberFormat(ws, rowIndex, {col}, {Literal(fmt)});"));
             }
 
-            col++;
+            // TODO FUTURE: alignments / wraptext will plug in here
         }
 
         return SimpleVoidMethod(
@@ -478,19 +481,16 @@ public class ExcelGenGenerator : IIncrementalGenerator
     private static MethodDeclarationSyntax CreateApplyColumnWidthsMethod(INamedTypeSymbol type)
     {
         var statements = new List<StatementSyntax>();
-        var props = GetOrderedExcelProperties(type);
+        var columns = GetOrderedExcelColumns(type);
 
-        int col = 1;
-        foreach (var p in props)
+        foreach (var c in columns)
         {
-            var width = GetExcelColumnWidth(p);
+            var width = GetExcelColumnWidth(c.Property);
             if (width != null)
             {
                 statements.Add(ParseStatement(
-                    $"ExcelGenRuntime.SetColumnWidth(ws, {col}, {width});"));
+                    $"ExcelGenRuntime.SetColumnWidth(ws, {c.ExcelIndex}, {width});"));
             }
-
-            col++;
         }
 
         return SimpleVoidMethod(
@@ -734,7 +734,7 @@ public class ExcelGenGenerator : IIncrementalGenerator
             .AddParameterListParameters(p1, p2, p3)
             .WithBody(Block(body));
 
-    private static IReadOnlyList<IPropertySymbol> GetOrderedExcelProperties(INamedTypeSymbol type)
+    private static IReadOnlyList<ExcelColumnInfo> GetOrderedExcelColumns(INamedTypeSymbol type)
     {
         var properties = type
             .GetMembers()
@@ -742,39 +742,71 @@ public class ExcelGenGenerator : IIncrementalGenerator
             .Where(p =>
                 !p.IsStatic &&
                 p is { GetMethod: not null, DeclaredAccessibility: Accessibility.Public } &&
-                p.GetAttributes().Any(a => string.Equals(a.AttributeClass?.ToDisplayString(),
-                    ExcelColumnAttributeName, StringComparison.OrdinalIgnoreCase)))
+                p.GetAttributes().Any(a =>
+                    string.Equals(a.AttributeClass?.ToDisplayString(),
+                        ExcelColumnAttributeName,
+                        StringComparison.OrdinalIgnoreCase)))
             .Select((p, index) => new ExcelColumnInfo(
                 Property: p,
                 ExplicitOrder: GetExcelColumnOrder(p),
-                DeclarationIndex: index))
+                DeclarationIndex: index,
+                ExcelIndex: 0)) // temporary placeholder
             .ToList();
-
-        // Step 1: explicit orders first (sorted)
+        if (properties.Count == 0) return properties;
+        
+        // Split explicit / implicit
         var explicitOrdered = properties
-            .Where(c => c.ExplicitOrder.HasValue)
+            .Where(c => c.ExplicitOrder.HasValue && c.ExplicitOrder.Value >= 0)
             .OrderBy(c => c.ExplicitOrder!.Value)
             .ToList();
 
-        // Step 2: implicit orders in declaration order
         var implicitOrdered = properties
-            .Where(c => !c.ExplicitOrder.HasValue)
+            .Where(c => !c.ExplicitOrder.HasValue || c.ExplicitOrder < 0)
             .OrderBy(c => c.DeclarationIndex)
             .ToList();
 
-        // Step 3: combine, normalize implicit orders after last explicit
-        var nextOrder = explicitOrdered.Any()
-            ? explicitOrdered.Max(c => c.ExplicitOrder!.Value) + 1
-            : 1;
+        int totalCount = explicitOrdered.Count + implicitOrdered.Count;
 
-        var normalizedImplicit = implicitOrdered
-            .Select(c => c with { ExplicitOrder = nextOrder++ });
+        if (explicitOrdered.Count > 0)
+        {
+            int maxOrder = explicitOrdered.Max(x => x.ExplicitOrder!.Value);
+            totalCount = Math.Max(totalCount, maxOrder);
+        }
 
-        return explicitOrdered
-            .Concat(normalizedImplicit)
-            .OrderBy(c => c.ExplicitOrder)
-            .Select(c => c.Property)
-            .ToArray();
+        // Assign actual Excel indexes
+        var result = new List<ExcelColumnInfo>(new ExcelColumnInfo[totalCount]);
+
+        // Add explicit ones first, keeping their exact positions
+        foreach (var col in explicitOrdered)
+        {
+            int order = col.ExplicitOrder!.Value;
+            if (order < 1 || order > totalCount)
+                throw new InvalidOperationException(
+                    $"ExplicitOrder {order} is out of range.");
+            result[order - 1] = col with { ExcelIndex = col.ExplicitOrder!.Value };
+        }
+        
+        int implicitIndex = 0;
+        for (int i = 0; i < result.Count&& implicitIndex < implicitOrdered.Count; i++)
+        {
+            if (result[i] == null)
+            {
+                result[i] = implicitOrdered[implicitIndex++] with { ExcelIndex = i + 1 };
+            }
+        }
+        
+        return result
+            .Where(c=> c != null)
+            .OrderBy(c => c.ExcelIndex)
+            .ToList().AsReadOnly();
+    }
+
+    private static int GetLastExcelColumnIndex(INamedTypeSymbol type)
+    {
+        return GetOrderedExcelColumns(type)
+            .Select(c => c.ExcelIndex)
+            .DefaultIfEmpty(0)
+            .Max();
     }
 
     private static string GetExcelColumnName(IPropertySymbol property)
@@ -809,7 +841,7 @@ public class ExcelGenGenerator : IIncrementalGenerator
 
         return null;
     }
-    
+
     private static bool GetAllowOrderGaps(INamedTypeSymbol type)
     {
         var value = GetClassAttributeNamedArgument(
