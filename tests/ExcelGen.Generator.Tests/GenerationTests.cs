@@ -1,0 +1,123 @@
+namespace ExcelGen.Generator.Tests;
+
+public class GenerationTests
+{
+    [Fact]
+    public void Does_not_generate_code_for_a_type_without_excel_class_attribute()
+    {
+        var result = GeneratorTestHarness.Run("""
+            namespace Demo;
+            public class Person { public string Name { get; set; } = ""; }
+            """);
+
+        Assert.Empty(result.RunResult.Results.Single().GeneratedSources);
+        result.HasNoGeneratorDiagnostics();
+        result.Compiles();
+    }
+
+    [Fact]
+    public void Generates_compilable_mapper_and_dispatcher_for_a_valid_model()
+    {
+        var result = GeneratorTestHarness.Run("""
+            using System;
+            using ExcelGen.Abstractions;
+            namespace Demo;
+            [ExcelClass]
+            public class Person
+            {
+                [ExcelColumn] public string Name { get; set; } = "";
+                [ExcelColumn(Format = "yyyy-MM-dd")] public DateTime BirthDate { get; set; }
+            }
+            """);
+
+        result.HasNoGeneratorDiagnostics();
+        result.Compiles();
+        Assert.Equal(2, result.RunResult.Results.Single().GeneratedSources.Length);
+        Assert.Contains("Person_ExcelMapper.g.cs", result.RunResult.Results.Single().GeneratedSources.Select(source => source.HintName));
+        Assert.Contains("ExcelGen_Dispatcher.g.cs", result.RunResult.Results.Single().GeneratedSources.Select(source => source.HintName));
+    }
+
+    [Fact]
+    public void Generates_headers_values_and_formats_for_annotated_properties()
+    {
+        var result = GeneratorTestHarness.Run("""
+            using System;
+            using ExcelGen.Abstractions;
+            namespace Demo;
+            [ExcelClass]
+            public class Person
+            {
+                [ExcelColumn(ColumnName = "Full Name")] public string Name { get; set; } = "";
+                [ExcelColumn(Format = "dd-MM-yyyy")] public DateTime BirthDate { get; set; }
+                public string NotExported { get; set; } = "";
+            }
+            """);
+
+        var source = result.GeneratedSource("Person_ExcelMapper.g.cs");
+        Assert.Contains("SetHeaderCell(ws, 1, 1, @\"Full Name\")", source, StringComparison.Ordinal);
+        Assert.Contains("SetHeaderCell(ws, 1, 2, @\"BirthDate\")", source, StringComparison.Ordinal);
+        Assert.Contains("SetCellValue(ws, rowIndex, 1, item.Name)", source, StringComparison.Ordinal);
+        Assert.Contains("SetCellValue(ws, rowIndex, 2, item.BirthDate)", source, StringComparison.Ordinal);
+        Assert.Contains("SetCellNumberFormat(ws, rowIndex, 2, @\"dd-MM-yyyy\")", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("NotExported", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Places_explicit_columns_before_implicit_columns()
+    {
+        var result = GeneratorTestHarness.Run("""
+            using ExcelGen.Abstractions;
+            namespace Demo;
+            [ExcelClass]
+            public class Person
+            {
+                [ExcelColumn(Order = 1)] public string First { get; set; } = "";
+                [ExcelColumn] public string Middle { get; set; } = "";
+                [ExcelColumn(Order = 2)] public string Last { get; set; } = "";
+            }
+            """);
+
+        var source = result.GeneratedSource("Person_ExcelMapper.g.cs");
+        var first = source.IndexOf("item.First", StringComparison.Ordinal);
+        var last = source.IndexOf("item.Last", StringComparison.Ordinal);
+        var middle = source.IndexOf("item.Middle", StringComparison.Ordinal);
+
+        Assert.True(first < last && last < middle, source);
+    }
+
+    [Fact]
+    public void Generates_class_and_column_formatting_calls()
+    {
+        var result = GeneratorTestHarness.Run("""
+            using ExcelGen.Abstractions;
+            namespace Demo;
+            [ExcelClass(AutoSizeColumns = true, FontName = "Arial", FontSize = 12, HeaderBackgroundColor = "#0A141E")]
+            public class Person
+            {
+                [ExcelColumn(Width = 25.5)] public string Name { get; set; } = "";
+            }
+            """);
+
+        var source = result.GeneratedSource("Person_ExcelMapper.g.cs");
+        Assert.Contains("SetDefaultFont(ws, @\"Arial\", 12)", source, StringComparison.Ordinal);
+        Assert.Contains("SetHeaderBackgroundColor(ws, 10, 20, 30, 1)", source, StringComparison.Ordinal);
+        Assert.Contains("AdjustColumnsToContents(ws)", source, StringComparison.Ordinal);
+        Assert.Contains("SetColumnWidth(ws, 1, 25.5", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Generates_the_runtime_extension_and_convenience_api()
+    {
+        var result = GeneratorTestHarness.Run("""
+            using ExcelGen.Abstractions;
+            namespace Demo;
+            [ExcelClass] public class Person { [ExcelColumn] public string Name { get; set; } = ""; }
+            """);
+
+        var source = result.GeneratedSource("ExcelGen_Dispatcher.g.cs");
+        Assert.Contains("public static void AddSheet<T>", source, StringComparison.Ordinal);
+        Assert.Contains("public static ExcelWorkbook ToExcel", source, StringComparison.Ordinal);
+        Assert.Contains("sheetName ?? \"Person\"", source, StringComparison.Ordinal);
+        Assert.Contains("Person_ExcelMapper.WriteSheet", source, StringComparison.Ordinal);
+    }
+}
