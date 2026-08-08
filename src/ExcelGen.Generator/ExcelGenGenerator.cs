@@ -82,12 +82,33 @@ public class ExcelGenGenerator : IIncrementalGenerator
         INamedTypeSymbol type,
         SourceProductionContext spc)
     {
+        var headerBackgroundColor = GetClassAttributeNamedArgument(
+            type,
+            ExcelClassAttributeName,
+            "HeaderBackgroundColor");
+
+        if (headerBackgroundColor != null &&
+            GetExcelColorHex(type, ExcelClassAttributeName, "HeaderBackgroundColor") == null)
+        {
+            spc.ReportDiagnostic(
+                Diagnostic.Create(
+                    ExcelGenDiagnostics.InvalidColor,
+                    type.Locations.FirstOrDefault(),
+                    headerBackgroundColor,
+                    type.Name));
+        }
+
         var props = type.GetMembers()
             .OfType<IPropertySymbol>()
             .Where(p =>
                 !p.IsStatic &&
                 p.GetMethod != null &&
-                p.DeclaredAccessibility == Accessibility.Public)
+                p.DeclaredAccessibility == Accessibility.Public &&
+                p.GetAttributes().Any(a =>
+                    string.Equals(
+                        a.AttributeClass?.ToDisplayString(),
+                        ExcelColumnAttributeName,
+                        StringComparison.OrdinalIgnoreCase)))
             .ToArray();
 
         // EXCELGEN001
@@ -282,7 +303,13 @@ public class ExcelGenGenerator : IIncrementalGenerator
         var arg = attr.NamedArguments.FirstOrDefault(kv =>
             string.Equals(kv.Key, name, StringComparison.InvariantCultureIgnoreCase));
         if (arg.Value.Kind == TypedConstantKind.Array || arg.Value.IsNull) return null;
-        return arg.Value.Value?.ToString();
+
+        return arg.Value.Value switch
+        {
+            IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+            { } value => value.ToString(),
+            _ => null
+        };
     }
 
     private static string? GetClassAttributeNamedArgument(INamedTypeSymbol type, string attrFullName, string argName)
@@ -736,8 +763,7 @@ public class ExcelGenGenerator : IIncrementalGenerator
 
     private static IReadOnlyList<ExcelColumnInfo> GetOrderedExcelColumns(INamedTypeSymbol type)
     {
-        var properties = type
-            .GetMembers()
+        var members = type.GetMembers()
             .OfType<IPropertySymbol>()
             .Where(p =>
                 !p.IsStatic &&
@@ -746,59 +772,77 @@ public class ExcelGenGenerator : IIncrementalGenerator
                     string.Equals(a.AttributeClass?.ToDisplayString(),
                         ExcelColumnAttributeName,
                         StringComparison.OrdinalIgnoreCase)))
-            .Select((p, index) => new ExcelColumnInfo(
-                Property: p,
-                ExplicitOrder: GetExcelColumnOrder(p),
-                DeclarationIndex: index,
-                ExcelIndex: 0)) // temporary placeholder
-            .ToList();
-        if (properties.Count == 0) return properties;
-        
-        // Split explicit / implicit
-        var explicitOrdered = properties
-            .Where(c => c.ExplicitOrder.HasValue && c.ExplicitOrder.Value >= 0)
-            .OrderBy(c => c.ExplicitOrder!.Value)
-            .ToList();
+            .ToArray();
 
-        var implicitOrdered = properties
-            .Where(c => !c.ExplicitOrder.HasValue || c.ExplicitOrder < 0)
-            .OrderBy(c => c.DeclarationIndex)
-            .ToList();
+        if (members.Length == 0)
+            return Array.Empty<ExcelColumnInfo>();
 
-        int totalCount = explicitOrdered.Count + implicitOrdered.Count;
+        // Cache orders to avoid recomputing
+        var orders = new int?[members.Length];
+        var maxExplicit = 0;
 
-        if (explicitOrdered.Count > 0)
+        for (var i = 0; i < members.Length; i++)
         {
-            int maxOrder = explicitOrdered.Max(x => x.ExplicitOrder!.Value);
-            totalCount = Math.Max(totalCount, maxOrder);
+            var order = GetExcelColumnOrder(members[i]);
+            orders[i] = order;
+
+            if (order is not >= 1) continue;
+            if (order.Value > maxExplicit)
+                maxExplicit = order.Value;
         }
 
-        // Assign actual Excel indexes
-        var result = new List<ExcelColumnInfo>(new ExcelColumnInfo[totalCount]);
+        var finalSize = Math.Max(members.Length, maxExplicit);
+        var result = new ExcelColumnInfo?[finalSize];
+        var placed = new bool[members.Length];
 
-        // Add explicit ones first, keeping their exact positions
-        foreach (var col in explicitOrdered)
+        // Place explicit columns
+        for (int i = 0; i < members.Length; i++)
         {
-            int order = col.ExplicitOrder!.Value;
-            if (order < 1 || order > totalCount)
-                throw new InvalidOperationException(
-                    $"ExplicitOrder {order} is out of range.");
-            result[order - 1] = col with { ExcelIndex = col.ExplicitOrder!.Value };
-        }
-        
-        int implicitIndex = 0;
-        for (int i = 0; i < result.Count&& implicitIndex < implicitOrdered.Count; i++)
-        {
-            if (result[i] == null)
+            var order = orders[i];
+
+            if (order is >= 1)
             {
-                result[i] = implicitOrdered[implicitIndex++] with { ExcelIndex = i + 1 };
+                var index = order.Value - 1;
+
+                if (result[index] != null)
+                    continue;
+
+                result[index] = new ExcelColumnInfo(
+                    Property: members[i],
+                    ExplicitOrder: order,
+                    DeclarationIndex: i,
+                    ExcelIndex: order.Value);
+                placed[i] = true;
             }
         }
-        
-        return result
-            .Where(c=> c != null)
-            .OrderBy(c => c.ExcelIndex)
-            .ToList().AsReadOnly();
+
+        // Fill gaps with implicit columns
+        var implicitIndex = 0;
+
+        for (var i = 0; i < finalSize && implicitIndex < members.Length; i++)
+        {
+            if (result[i] != null)
+                continue;
+
+            while (implicitIndex < members.Length)
+            {
+                if (!placed[implicitIndex])
+                {
+                    result[i] = new ExcelColumnInfo(
+                        Property: members[implicitIndex],
+                        ExplicitOrder: orders[implicitIndex],
+                        DeclarationIndex: implicitIndex,
+                        ExcelIndex: i + 1);
+
+                    implicitIndex++;
+                    break;
+                }
+
+                implicitIndex++;
+            }
+        }
+
+        return result.OfType<ExcelColumnInfo>().ToArray().AsReadOnly();
     }
 
     private static int GetLastExcelColumnIndex(INamedTypeSymbol type)

@@ -43,7 +43,7 @@ internal static class ExcelGenDiagnostics
             "Invalid column order",
             "Duplicate Excel column order '{0}' on type '{1}'",
             Category,
-            DiagnosticSeverity.Warning,
+            DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
     public static readonly DiagnosticDescriptor NegativeColumnOrder =
@@ -52,7 +52,7 @@ internal static class ExcelGenDiagnostics
             title: "Negative column order",
             messageFormat: "Property '{0}' on type '{1}' has a negative Excel column order ({2}). Order must be >= 0.",
             category: "ExcelGen",
-            defaultSeverity: DiagnosticSeverity.Warning,
+            defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
     
     public static readonly DiagnosticDescriptor UnsupportedNullableFormat =
