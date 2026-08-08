@@ -1,0 +1,7 @@
+namespace ExcelGen.Generator;
+
+internal static class GeneratorNames
+{
+    public const string ExcelClassAttribute = "ExcelGen.Abstractions.ExcelClassAttribute";
+    public const string ExcelColumnAttribute = "ExcelGen.Abstractions.ExcelColumnAttribute";
+}
