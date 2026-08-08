@@ -15,15 +15,22 @@ By annotating your model classes with attributes, ExcelGen generates optimized E
 
 - Compile-time Excel code generation
 - Automatic worksheet and header generation
-- Column ordering and formatting
+- Column ordering, number formats, and column widths
+- Worksheet font, header color, and automatic column sizing
 - Compile-time diagnostics for invalid configurations
 - No runtime dependency on Roslyn
+
+> **Planned:** column visibility, alignment, and wrap-text attributes exist in the public abstractions but are not emitted yet. See [Attributes](Attributes.md#planned-formatting-properties).
 
 ---
 
 ## Installation
 
+> **Planned:** the NuGet packaging and publishing workflow is not present in this repository yet. The command below applies once the `ExcelGen` package is published.
+
+```shell
 dotnet add package ExcelGen
+```
 
 ---
 
@@ -63,8 +70,9 @@ For each class, it generates:
 
 See:
 
-- docs/Attributes.md
-- docs/ColumnOrdering.md
+- [Attributes](Attributes.md)
+- [Column ordering](ColumnOrdering.md)
+- [Diagnostics](Diagnostics.md)
 
 ---
 
@@ -72,12 +80,16 @@ See:
 
 ExcelGen reports issues at compile time, including:
 
+- Missing annotated columns
+- Invalid header colors
 - Unsupported property types
 - Duplicate column names
 - Invalid or conflicting column orders
+
+See [Diagnostics](Diagnostics.md) for the rule IDs, severities, and planned validation coverage.
 
 ---
 
 ## License
 
-MIT
+MIT. A root `LICENSE` file still needs to be added before publishing the library.

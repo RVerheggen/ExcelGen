@@ -11,5 +11,5 @@ EXCELGEN003 | ExcelGen | Warning | Property type is not supported for Excel expo
 EXCELGEN004 | ExcelGen | Error | Duplicate Excel column names detected
 EXCELGEN005 | ExcelGen | Error | Duplicate Excel column order
 EXCELGEN006 | ExcelGen | Error | Negative column order is invalid
-EXCELGEN007 | ExcelGen | Warning | Unsupported nullable value type formatting
+EXCELGEN007 | ExcelGen | Warning | Reserved for unsupported nullable value type formatting; not emitted yet
 EXCELGEN008 | ExcelGen | Warning | Column order gap detected

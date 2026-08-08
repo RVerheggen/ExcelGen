@@ -24,7 +24,8 @@ public sealed class ExcelClassAttribute : Attribute
     public string FontName { get; set; } = "Calibri";
 
     /// <summary>
-    /// Default wrap text behavior for all cells.
+    /// Reserved for the future default wrap text behavior for all cells.
+    /// The current generator does not apply this value.
     /// </summary>
     public WrapText WrapText { get; set; } = WrapText.None;
 

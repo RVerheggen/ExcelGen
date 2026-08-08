@@ -9,7 +9,7 @@ internal static class ExcelGenDiagnostics
     public static readonly DiagnosticDescriptor NoMappableProperties =
         new("EXCELGEN001",
             "No mappable properties",
-            "Type '{0}' has [ExcelClass] but no public readable instance properties",
+            "Type '{0}' has [ExcelClass] but no public readable instance properties annotated with [ExcelColumn]",
             Category,
             DiagnosticSeverity.Warning,
             isEnabledByDefault: true);

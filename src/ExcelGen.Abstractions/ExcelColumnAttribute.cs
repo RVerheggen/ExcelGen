@@ -19,7 +19,8 @@ public sealed class ExcelColumnAttribute : Attribute
     public string? Format { get; set; }
 
     /// <summary>
-    /// Whether the column is hidden in the generated worksheet.
+    /// Reserved for future column visibility support.
+    /// The current generator does not apply this value.
     /// </summary>
     public bool IsHidden { get; set; }
 
@@ -30,24 +31,28 @@ public sealed class ExcelColumnAttribute : Attribute
     public double Width { get; set; }
 
     /// <summary>
-    /// Column order (lower = earlier). Use -1 to mean "unspecified".
+    /// One-based explicit column position. Leave this property unset for implicit ordering.
+    /// Do not explicitly assign the default value of -1; explicit negative values are invalid.
     /// </summary>
     public int Order { get; set; } = -1;
     
     /// <summary>
-    /// Horizontal alignment of the cell contents.
+    /// Reserved for future horizontal alignment support.
+    /// The current generator does not apply this value.
     /// </summary>
     public ExcelHorizontalAlignment HorizontalAlignment { get; set; }
         = ExcelHorizontalAlignment.General;
 
     /// <summary>
-    /// Vertical alignment of the cell contents.
+    /// Reserved for future vertical alignment support.
+    /// The current generator does not apply this value.
     /// </summary>
     public ExcelVerticalAlignment VerticalAlignment { get; set; }
         = ExcelVerticalAlignment.Bottom;
 
     /// <summary>
-    /// Overrides class-level wrap text behavior for this column.
+    /// Reserved for future column-level wrap text support.
+    /// The current generator does not apply this value.
     /// </summary>
     public WrapText? WrapText { get; set; }
 }
