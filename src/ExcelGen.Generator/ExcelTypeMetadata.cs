@@ -9,14 +9,20 @@ internal static class ExcelTypeMetadata
 {
     public static string GetHintName(INamedTypeSymbol type) => type.Name;
 
-    public static IPropertySymbol[] GetMappableProperties(INamedTypeSymbol type) =>
+    public static IPropertySymbol[] GetAnnotatedProperties(INamedTypeSymbol type) =>
         type.GetMembers()
             .OfType<IPropertySymbol>()
-            .Where(static property =>
-                !property.IsStatic &&
-                property is { GetMethod: not null, DeclaredAccessibility: Accessibility.Public } &&
-                property.GetAttributes().Any(IsExcelColumnAttribute))
+            .Where(static property => property.GetAttributes().Any(IsExcelColumnAttribute))
             .ToArray();
+
+    public static IPropertySymbol[] GetMappableProperties(INamedTypeSymbol type) =>
+        GetAnnotatedProperties(type).Where(IsMappableProperty).ToArray();
+
+    public static bool IsMappableProperty(IPropertySymbol property) =>
+        !property.IsStatic &&
+        property.Parameters.Length == 0 &&
+        property.DeclaredAccessibility == Accessibility.Public &&
+        property.GetMethod?.DeclaredAccessibility == Accessibility.Public;
 
     public static bool IsExcelClassAttribute(AttributeData attribute) =>
         IsAttribute(attribute, GeneratorNames.ExcelClassAttribute);
@@ -45,6 +51,30 @@ internal static class ExcelTypeMetadata
                    SpecialType.System_DateTime ||
                type.TypeKind == TypeKind.Enum;
     }
+
+    public static bool TryGetNullableUnderlyingType(ITypeSymbol type, out ITypeSymbol? underlyingType)
+    {
+        if (type is INamedTypeSymbol named &&
+            named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+        {
+            underlyingType = named.TypeArguments[0];
+            return true;
+        }
+
+        underlyingType = null;
+        return false;
+    }
+
+    public static bool IsSupportedFormatType(ITypeSymbol type) =>
+        type.SpecialType is
+            SpecialType.System_Byte or
+            SpecialType.System_Int16 or
+            SpecialType.System_Int32 or
+            SpecialType.System_Int64 or
+            SpecialType.System_Single or
+            SpecialType.System_Double or
+            SpecialType.System_Decimal or
+            SpecialType.System_DateTime;
 
     public static string? GetClassArgument(INamedTypeSymbol type, string name)
     {
@@ -87,7 +117,7 @@ internal static class ExcelTypeMetadata
     public static bool AllowsOrderGaps(INamedTypeSymbol type) =>
         bool.TryParse(GetClassArgument(type, "AllowOrderGaps"), out var allowsGaps) && allowsGaps;
 
-    private static string? GetColumnArgument(IPropertySymbol property, string name)
+    public static string? GetColumnArgument(IPropertySymbol property, string name)
     {
         var attribute = property.GetAttributes().FirstOrDefault(IsExcelColumnAttribute);
         return GetNamedArgument(attribute, name);

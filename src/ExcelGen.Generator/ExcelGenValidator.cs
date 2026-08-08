@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using ExcelGen.Generator.Diagnostics;
 using Microsoft.CodeAnalysis;
@@ -8,28 +9,111 @@ namespace ExcelGen.Generator;
 
 internal static class ExcelGenValidator
 {
-    public static void Validate(INamedTypeSymbol type, SourceProductionContext context)
+    public static bool Validate(
+        INamedTypeSymbol type,
+        SourceProductionContext context,
+        bool hasUniqueGeneratedName)
     {
-        ValidateHeaderColor(type, context);
+        var isValid = ValidateModelType(type, context);
+        if (!hasUniqueGeneratedName)
+        {
+            Report(
+                context,
+                ExcelGenDiagnostics.DuplicateGeneratedTypeName,
+                type,
+                type.ToDisplayString(),
+                ExcelTypeMetadata.GetHintName(type));
+            isValid = false;
+        }
 
-        var properties = ExcelTypeMetadata.GetMappableProperties(type);
+        ValidateHeaderColor(type, context);
+        isValid &= ValidateFontSize(type, context);
+
+        var annotatedProperties = ExcelTypeMetadata.GetAnnotatedProperties(type);
+        isValid &= ValidateColumnProperties(type, annotatedProperties, context);
+
+        var properties = annotatedProperties.Where(ExcelTypeMetadata.IsMappableProperty).ToArray();
         if (properties.Length == 0)
         {
             Report(context, ExcelGenDiagnostics.NoMappableProperties, type, type.ToDisplayString());
-            return;
+            return isValid;
         }
 
         ValidatePropertyTypes(type, properties, context);
-        ValidateColumnNames(type, properties, context);
-        ValidateColumnOrders(type, properties, context);
+        isValid &= ValidateNullableFormatting(type, properties, context);
+        isValid &= ValidateColumnNames(type, properties, context);
+        isValid &= ValidateColumnOrders(type, properties, context);
+        isValid &= ValidateColumnWidths(type, properties, context);
+        ValidateEmptyFormats(type, properties, context);
         ValidateOrderGaps(type, properties, context);
+        return isValid;
     }
+
+    private static bool ValidateModelType(INamedTypeSymbol type, SourceProductionContext context)
+    {
+        var reason = type switch
+        {
+            { IsStatic: true } => "static types cannot be used as item types",
+            { DeclaredAccessibility: not Accessibility.Public } => "the type is not public",
+            { Arity: > 0 } => "generic types are not supported",
+            { ContainingType: not null } => "nested types are not supported",
+            _ => null
+        };
+
+        if (reason == null)
+            return true;
+
+        Report(context, ExcelGenDiagnostics.UnsupportedModelType, type, type.ToDisplayString(), reason);
+        return false;
+    }
+
+    private static bool ValidateColumnProperties(
+        INamedTypeSymbol type,
+        IEnumerable<IPropertySymbol> properties,
+        SourceProductionContext context)
+    {
+        var isValid = true;
+        foreach (var property in properties.Where(static property => !ExcelTypeMetadata.IsMappableProperty(property)))
+        {
+            context.ReportDiagnostic(Diagnostic.Create(
+                ExcelGenDiagnostics.InvalidColumnProperty,
+                property.Locations.FirstOrDefault(),
+                property.Name,
+                type.Name,
+                GetInvalidPropertyReason(property)));
+            isValid = false;
+        }
+
+        return isValid;
+    }
+
+    private static string GetInvalidPropertyReason(IPropertySymbol property) =>
+        property switch
+        {
+            { IsStatic: true } => "it is static",
+            { Parameters.Length: > 0 } => "it is an indexer",
+            { DeclaredAccessibility: not Accessibility.Public } => "it is not public",
+            { GetMethod: null } => "it has no getter",
+            _ => "its getter is not public"
+        };
 
     private static void ValidateHeaderColor(INamedTypeSymbol type, SourceProductionContext context)
     {
         var color = ExcelTypeMetadata.GetClassArgument(type, "HeaderBackgroundColor");
         if (color != null && ExcelTypeMetadata.GetHeaderColor(type) == null)
             Report(context, ExcelGenDiagnostics.InvalidColor, type, color, type.Name);
+    }
+
+    private static bool ValidateFontSize(INamedTypeSymbol type, SourceProductionContext context)
+    {
+        var value = ExcelTypeMetadata.GetClassArgument(type, "FontSize");
+        if (value == null ||
+            !double.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out var fontSize) ||
+            fontSize > 0)
+            return true;
+
+        Report(context, ExcelGenDiagnostics.InvalidFontSize, type, type.Name, value);
+        return false;
     }
 
     private static void ValidatePropertyTypes(
@@ -48,21 +132,71 @@ internal static class ExcelGenValidator
         }
     }
 
-    private static void ValidateColumnNames(
+    private static bool ValidateNullableFormatting(
         INamedTypeSymbol type,
         IEnumerable<IPropertySymbol> properties,
         SourceProductionContext context)
     {
-        var duplicates = properties
-            .Select(ExcelTypeMetadata.GetColumnName)
-            .GroupBy(static name => name, StringComparer.OrdinalIgnoreCase)
-            .Where(static group => group.Skip(1).Any());
+        var isValid = true;
+        foreach (var property in properties)
+        {
+            var format = ExcelTypeMetadata.GetColumnFormat(property);
+            if (string.IsNullOrWhiteSpace(format) ||
+                !ExcelTypeMetadata.IsSupportedType(property.Type) ||
+                !ExcelTypeMetadata.TryGetNullableUnderlyingType(property.Type, out var underlyingType) ||
+                ExcelTypeMetadata.IsSupportedFormatType(underlyingType!))
+            {
+                continue;
+            }
 
-        foreach (var duplicate in duplicates)
-            Report(context, ExcelGenDiagnostics.DuplicateColumnName, type, duplicate.Key, type.Name);
+            context.ReportDiagnostic(Diagnostic.Create(
+                ExcelGenDiagnostics.UnsupportedNullableFormat,
+                property.Locations.FirstOrDefault(),
+                property.Name,
+                type.Name,
+                format,
+                property.Type.ToDisplayString()));
+            isValid = false;
+        }
+
+        return isValid;
     }
 
-    private static void ValidateColumnOrders(
+    private static bool ValidateColumnNames(
+        INamedTypeSymbol type,
+        IEnumerable<IPropertySymbol> properties,
+        SourceProductionContext context)
+    {
+        var columns = properties.Select(property => new
+        {
+            Property = property,
+            Name = ExcelTypeMetadata.GetColumnName(property)
+        }).ToArray();
+        var isValid = true;
+
+        foreach (var column in columns.Where(static column => string.IsNullOrWhiteSpace(column.Name)))
+        {
+            context.ReportDiagnostic(Diagnostic.Create(
+                ExcelGenDiagnostics.EmptyColumnName,
+                column.Property.Locations.FirstOrDefault(),
+                column.Property.Name,
+                type.Name));
+            isValid = false;
+        }
+
+        foreach (var duplicate in columns
+                     .Where(static column => !string.IsNullOrWhiteSpace(column.Name))
+                     .GroupBy(static column => column.Name, StringComparer.OrdinalIgnoreCase)
+                     .Where(static group => group.Skip(1).Any()))
+        {
+            Report(context, ExcelGenDiagnostics.DuplicateColumnName, type, duplicate.Key, type.Name);
+            isValid = false;
+        }
+
+        return isValid;
+    }
+
+    private static bool ValidateColumnOrders(
         INamedTypeSymbol type,
         IReadOnlyList<IPropertySymbol> properties,
         SourceProductionContext context)
@@ -70,23 +204,73 @@ internal static class ExcelGenValidator
         var columns = properties
             .Select(property => new { Property = property, Order = ExcelTypeMetadata.GetColumnOrder(property) })
             .ToArray();
+        var isValid = true;
 
         foreach (var duplicate in columns
-                     .Where(static column => column.Order is >= 0)
+                     .Where(static column => column.Order is >= 1)
                      .GroupBy(static column => column.Order!.Value)
                      .Where(static group => group.Skip(1).Any()))
         {
             Report(context, ExcelGenDiagnostics.InvalidColumnOrder, type, duplicate.Key, type.Name);
+            isValid = false;
         }
 
-        foreach (var column in columns.Where(static column => column.Order is < 0))
+        foreach (var column in columns.Where(static column => column.Order is <= 0))
         {
             context.ReportDiagnostic(Diagnostic.Create(
-                ExcelGenDiagnostics.NegativeColumnOrder,
+                ExcelGenDiagnostics.NonPositiveColumnOrder,
                 column.Property.Locations.FirstOrDefault(),
                 column.Property.Name,
                 type.Name,
                 column.Order));
+            isValid = false;
+        }
+
+        return isValid;
+    }
+
+    private static bool ValidateColumnWidths(
+        INamedTypeSymbol type,
+        IEnumerable<IPropertySymbol> properties,
+        SourceProductionContext context)
+    {
+        var isValid = true;
+        foreach (var property in properties)
+        {
+            var value = ExcelTypeMetadata.GetColumnArgument(property, "Width");
+            if (value == null ||
+                !double.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out var width) ||
+                width > 0)
+                continue;
+
+            context.ReportDiagnostic(Diagnostic.Create(
+                ExcelGenDiagnostics.InvalidColumnWidth,
+                property.Locations.FirstOrDefault(),
+                property.Name,
+                type.Name,
+                value));
+            isValid = false;
+        }
+
+        return isValid;
+    }
+
+    private static void ValidateEmptyFormats(
+        INamedTypeSymbol type,
+        IEnumerable<IPropertySymbol> properties,
+        SourceProductionContext context)
+    {
+        foreach (var property in properties)
+        {
+            var format = ExcelTypeMetadata.GetColumnFormat(property);
+            if (format != null && string.IsNullOrWhiteSpace(format))
+            {
+                context.ReportDiagnostic(Diagnostic.Create(
+                    ExcelGenDiagnostics.EmptyNumberFormat,
+                    property.Locations.FirstOrDefault(),
+                    property.Name,
+                    type.Name));
+            }
         }
     }
 
@@ -100,21 +284,14 @@ internal static class ExcelGenValidator
 
         var orders = properties.Select(ExcelTypeMetadata.GetColumnOrder).ToArray();
         var explicitOrders = orders
-            .Where(static order => order is >= 0)
+            .Where(static order => order is >= 1)
             .Select(static order => order!.Value)
             .OrderBy(static order => order)
             .ToArray();
         var missing = FindMissingOrders(explicitOrders, orders.Count(static order => order == null));
 
         if (missing.Count > 0)
-        {
-            Report(
-                context,
-                ExcelGenDiagnostics.ColumnOrderGap,
-                type,
-                type.Name,
-                string.Join(", ", missing));
-        }
+            Report(context, ExcelGenDiagnostics.ColumnOrderGap, type, type.Name, string.Join(", ", missing));
     }
 
     private static List<int> FindMissingOrders(IReadOnlyList<int> explicitOrders, int implicitCount)
@@ -139,8 +316,5 @@ internal static class ExcelGenValidator
         DiagnosticDescriptor descriptor,
         INamedTypeSymbol type,
         params object[] arguments) =>
-        context.ReportDiagnostic(Diagnostic.Create(
-            descriptor,
-            type.Locations.FirstOrDefault(),
-            arguments));
+        context.ReportDiagnostic(Diagnostic.Create(descriptor, type.Locations.FirstOrDefault(), arguments));
 }

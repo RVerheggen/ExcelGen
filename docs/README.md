@@ -86,7 +86,7 @@ ExcelGen reports issues at compile time, including:
 - Duplicate column names
 - Invalid or conflicting column orders
 
-See [Diagnostics](Diagnostics.md) for the rule IDs, severities, and planned validation coverage.
+See [Diagnostics](Diagnostics.md) for the rule IDs, severities, and generation behavior after validation failures.
 
 ---
 

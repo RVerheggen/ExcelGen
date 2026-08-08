@@ -11,22 +11,17 @@ EXCELGEN002 | Warning | `HeaderBackgroundColor` is not a valid `#RRGGBB` value
 EXCELGEN003 | Warning | An annotated property type is not supported
 EXCELGEN004 | Error | Two annotated properties resolve to the same column name, ignoring case
 EXCELGEN005 | Error | Two annotated properties use the same explicit order
-EXCELGEN006 | Error | An explicit column order is negative
+EXCELGEN006 | Error | An explicitly assigned column order is zero or negative
+EXCELGEN007 | Error | A non-empty format is applied to a supported nullable type that cannot use Excel number formatting
 EXCELGEN008 | Warning | Explicit ordering leaves gaps that implicit columns cannot fill
+EXCELGEN009 | Error | An explicitly assigned column width is zero or negative
+EXCELGEN010 | Error | An explicitly assigned worksheet font size is zero or negative
+EXCELGEN011 | Error | An explicitly assigned column name is empty or whitespace
+EXCELGEN012 | Warning | An explicitly assigned number format is empty or whitespace
+EXCELGEN013 | Error | `[ExcelColumn]` is applied to a static property, indexer, non-public property, or property without a public getter
+EXCELGEN014 | Error | `[ExcelClass]` is applied to a static, generic, nested, or non-public type
+EXCELGEN015 | Error | Multiple annotated types have the same simple name and would produce colliding generated names
 
-## Reserved diagnostic
+Nullable numeric types and `DateTime?` support number formats. Unsupported nullable property types receive `EXCELGEN003` instead of an additional `EXCELGEN007`.
 
-`EXCELGEN007` is reserved for unsupported nullable formatting. Nullable primitive, enum, decimal, and `DateTime` values currently use the same formatting path as their non-nullable equivalents, so this diagnostic is not emitted yet.
-
-## Potential future diagnostics
-
-The following configurations are not fully validated yet:
-
-- `Order = 0`, which should be rejected because Excel positions are one-based.
-- Non-positive explicit `Width` and `FontSize` values.
-- Empty explicit column names or number formats.
-- `[ExcelColumn]` on static, indexed, non-public, or non-publicly-readable properties. These are currently ignored, which can hide mistakes when another valid column exists.
-- Generic, nested, or non-public `[ExcelClass]` types that cannot be represented safely by the current public generated extension API.
-- Multiple annotated types with the same simple name, which currently compete for the same generated hint and mapper names.
-
-These are candidates for dedicated diagnostics rather than promises of current behavior.
+When a type has an Error diagnostic, ExcelGen does not emit its mapper or dispatcher case. Types with Warning diagnostics continue generating. If every discovered type is invalid, no dispatcher is emitted.

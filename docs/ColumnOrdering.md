@@ -16,7 +16,7 @@ public string Name { get; set; }
 public decimal Salary { get; set; }
 ```
 
-Positive values reserve that exact position. Duplicate and negative explicit values are errors.
+Positive values reserve that exact position. Duplicate, zero, and negative explicit values are errors. Omit `Order` to request implicit positioning.
 
 ---
 
@@ -109,7 +109,5 @@ public class ReportRow
 
 1. Positive explicit orders reserve exact, one-based positions
 2. Implicit columns fill free positions in declaration order
-3. Duplicate or negative explicit orders are errors
+3. Duplicate or non-positive explicit orders are errors
 4. Unfilled gaps produce warnings unless explicitly allowed
-
-> **Known validation gap:** explicitly assigning `Order = 0` currently behaves like an implicit column. A future diagnostic should reject it so explicit values are consistently one-based.

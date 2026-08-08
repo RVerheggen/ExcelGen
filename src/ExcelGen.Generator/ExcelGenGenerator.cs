@@ -33,18 +33,35 @@ public sealed class ExcelGenGenerator : IIncrementalGenerator
         SourceProductionContext context,
         System.Collections.Immutable.ImmutableArray<INamedTypeSymbol?> symbols)
     {
-        var types = symbols.OfType<INamedTypeSymbol>().ToArray();
+        var types = Enumerable
+            .Distinct<INamedTypeSymbol>(symbols.OfType<INamedTypeSymbol>(), SymbolEqualityComparer.Default)
+            .ToArray();
         if (types.Length == 0)
             return;
 
+        var duplicateNames = types
+            .GroupBy(ExcelTypeMetadata.GetHintName, System.StringComparer.Ordinal)
+            .Where(static group => group.Skip(1).Any())
+            .Select(static group => group.Key)
+            .ToHashSet(System.StringComparer.Ordinal);
+        var validTypes = new System.Collections.Generic.List<INamedTypeSymbol>();
+
         foreach (var type in types)
         {
-            ExcelGenValidator.Validate(type, context);
+            var isValid = ExcelGenValidator.Validate(
+                type,
+                context,
+                !duplicateNames.Contains(ExcelTypeMetadata.GetHintName(type)));
+            if (!isValid)
+                continue;
+
             context.AddSource(
                 $"{ExcelTypeMetadata.GetHintName(type)}_ExcelMapper.g.cs",
                 ExcelMapperEmitter.Emit(type));
+            validTypes.Add(type);
         }
 
-        context.AddSource("ExcelGen_Dispatcher.g.cs", ExcelDispatcherEmitter.Emit(types));
+        if (validTypes.Count > 0)
+            context.AddSource("ExcelGen_Dispatcher.g.cs", ExcelDispatcherEmitter.Emit(validTypes.ToArray()));
     }
 }

@@ -46,11 +46,11 @@ internal static class ExcelGenDiagnostics
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
-    public static readonly DiagnosticDescriptor NegativeColumnOrder =
+    public static readonly DiagnosticDescriptor NonPositiveColumnOrder =
         new(
             id: "EXCELGEN006",
-            title: "Negative column order",
-            messageFormat: "Property '{0}' on type '{1}' has a negative Excel column order ({2}). Order must be >= 0.",
+            title: "Non-positive column order",
+            messageFormat: "Property '{0}' on type '{1}' has Excel column order '{2}'. Explicit order must be >= 1.",
             category: "ExcelGen",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
@@ -58,9 +58,9 @@ internal static class ExcelGenDiagnostics
     public static readonly DiagnosticDescriptor UnsupportedNullableFormat =
         new("EXCELGEN007",
             "Unsupported nullable formatting",
-            "Property '{0}' on '{1}' uses unsupported nullable value formatting",
+            "Property '{0}' on '{1}' cannot apply format '{2}' to nullable type '{3}'",
             Category,
-            DiagnosticSeverity.Warning,
+            DiagnosticSeverity.Error,
             isEnabledByDefault: true);
     
     public static readonly DiagnosticDescriptor ColumnOrderGap =
@@ -71,5 +71,61 @@ internal static class ExcelGenDiagnostics
             "Column order gap detected in type '{0}'. Missing order(s): {1}.",
             category: "ExcelGen",
             DiagnosticSeverity.Warning,
+            isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor InvalidColumnWidth =
+        new("EXCELGEN009",
+            "Invalid column width",
+            "Property '{0}' on type '{1}' has width '{2}'. Explicit width must be greater than 0.",
+            Category,
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor InvalidFontSize =
+        new("EXCELGEN010",
+            "Invalid font size",
+            "Type '{0}' has font size '{1}'. Explicit font size must be greater than 0.",
+            Category,
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor EmptyColumnName =
+        new("EXCELGEN011",
+            "Empty column name",
+            "Property '{0}' on type '{1}' has an empty Excel column name",
+            Category,
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor EmptyNumberFormat =
+        new("EXCELGEN012",
+            "Empty number format",
+            "Property '{0}' on type '{1}' has an empty Excel number format",
+            Category,
+            DiagnosticSeverity.Warning,
+            isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor InvalidColumnProperty =
+        new("EXCELGEN013",
+            "Invalid Excel column property",
+            "Property '{0}' on type '{1}' cannot be an Excel column because {2}",
+            Category,
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor UnsupportedModelType =
+        new("EXCELGEN014",
+            "Unsupported Excel model type",
+            "Type '{0}' cannot be used with [ExcelClass] because {1}",
+            Category,
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor DuplicateGeneratedTypeName =
+        new("EXCELGEN015",
+            "Duplicate generated type name",
+            "Type '{0}' conflicts with another [ExcelClass] type using generated name '{1}'",
+            Category,
+            DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 }

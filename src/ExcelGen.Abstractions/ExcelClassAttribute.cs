@@ -15,6 +15,7 @@ public sealed class ExcelClassAttribute : Attribute
 
     /// <summary>
     /// Default font size for the worksheet.
+    /// Explicit values must be greater than zero.
     /// </summary>
     public double FontSize { get; set; } = 11;
 
