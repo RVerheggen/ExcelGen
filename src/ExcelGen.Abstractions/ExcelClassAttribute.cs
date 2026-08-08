@@ -25,8 +25,8 @@ public sealed class ExcelClassAttribute : Attribute
     public string FontName { get; set; } = "Calibri";
 
     /// <summary>
-    /// Reserved for the future default wrap text behavior for all cells.
-    /// The current generator does not apply this value.
+    /// Default wrap-text behavior for every cell in the worksheet.
+    /// <see cref="ExcelGen.Abstractions.WrapText.Inherit"/> is not valid at class level.
     /// </summary>
     public WrapText WrapText { get; set; } = WrapText.None;
 

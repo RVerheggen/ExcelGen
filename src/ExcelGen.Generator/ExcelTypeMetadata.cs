@@ -117,6 +117,12 @@ internal static class ExcelTypeMetadata
     public static bool AllowsOrderGaps(INamedTypeSymbol type) =>
         bool.TryParse(GetClassArgument(type, "AllowOrderGaps"), out var allowsGaps) && allowsGaps;
 
+    public static int? GetClassEnumArgument(INamedTypeSymbol type, string name) =>
+        ParseEnumValue(GetClassArgument(type, name));
+
+    public static int? GetColumnEnumArgument(IPropertySymbol property, string name) =>
+        ParseEnumValue(GetColumnArgument(property, name));
+
     public static string? GetColumnArgument(IPropertySymbol property, string name)
     {
         var attribute = property.GetAttributes().FirstOrDefault(IsExcelColumnAttribute);
@@ -141,6 +147,11 @@ internal static class ExcelTypeMetadata
             _ => null
         };
     }
+
+    private static int? ParseEnumValue(string? value) =>
+        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var enumValue)
+            ? enumValue
+            : null;
 
     private static bool IsAttribute(AttributeData attribute, string metadataName) =>
         string.Equals(attribute.AttributeClass?.ToDisplayString(), metadataName, StringComparison.OrdinalIgnoreCase);

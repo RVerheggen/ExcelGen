@@ -16,11 +16,10 @@ By annotating your model classes with attributes, ExcelGen generates optimized E
 - Compile-time Excel code generation
 - Automatic worksheet and header generation
 - Column ordering, number formats, and column widths
-- Worksheet font, header color, and automatic column sizing
+- Worksheet font, header color, wrapping, and automatic column sizing
+- Column visibility, alignment, and worksheet/column wrap-text overrides
 - Compile-time diagnostics for invalid configurations
 - No runtime dependency on Roslyn
-
-> **Planned:** column visibility, alignment, and wrap-text attributes exist in the public abstractions but are not emitted yet. See [Attributes](Attributes.md#planned-formatting-properties).
 
 ---
 
@@ -37,16 +36,20 @@ dotnet add package ExcelGen
 ## Quick Example
 
 ```c#
-[ExcelClass(AutoSizeColumns = true)]
+[ExcelClass(AutoSizeColumns = true, WrapText = WrapText.Wrap)]
 public class Person
 {
-    [ExcelColumn(ColumnName = "Full Name", Order = 1)]
+    [ExcelColumn(
+        ColumnName = "Full Name",
+        Order = 1,
+        HorizontalAlignment = ExcelHorizontalAlignment.Left,
+        WrapText = WrapText.None)]
     public string Name { get; set; }
 
     [ExcelColumn(Format = "dd-MM-yyyy")]
     public DateTime BirthDate { get; set; }
 
-    [ExcelColumn(Order = 2)]
+    [ExcelColumn(Order = 2, IsHidden = true)]
     public decimal Salary { get; set; }
 }
 var workbook = people.ToExcel();

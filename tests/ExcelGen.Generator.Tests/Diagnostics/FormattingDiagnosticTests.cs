@@ -122,4 +122,78 @@ public class FormattingDiagnosticTests
         result.DoesNotEmitSource("Person_ExcelMapper.g.cs");
         result.Compiles();
     }
+
+    [Fact]
+    public void Reports_inherit_as_an_invalid_class_wrap_text_value()
+    {
+        var result = GeneratorTestHarness.Run("""
+            using ExcelGen.Abstractions;
+            [ExcelClass(WrapText = WrapText.Inherit)] public class Person
+            {
+                [ExcelColumn] public string Name { get; set; } = "";
+            }
+            """);
+
+        var diagnostic = result.ErrorDiagnostic("EXCELGEN016");
+        Assert.Contains("WrapText", diagnostic.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains("-1", diagnostic.GetMessage(), StringComparison.Ordinal);
+        result.DoesNotEmitSource("Person_ExcelMapper.g.cs");
+        result.DoesNotEmitSource("ExcelGen_Dispatcher.g.cs");
+        result.Compiles();
+    }
+
+    [Theory]
+    [InlineData("HorizontalAlignment = (ExcelHorizontalAlignment)8", "HorizontalAlignment", "8")]
+    [InlineData("VerticalAlignment = (ExcelVerticalAlignment)5", "VerticalAlignment", "5")]
+    [InlineData("WrapText = (WrapText)2", "WrapText", "2")]
+    public void Reports_invalid_column_formatting_values(
+        string configuration,
+        string propertyName,
+        string value)
+    {
+        var result = GeneratorTestHarness.Run($$"""
+            using ExcelGen.Abstractions;
+            [ExcelClass] public class Person
+            {
+                [ExcelColumn({{configuration}})] public string Name { get; set; } = "";
+            }
+            """);
+
+        var diagnostic = result.ErrorDiagnostic("EXCELGEN016");
+        Assert.Contains(propertyName, diagnostic.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains(value, diagnostic.GetMessage(), StringComparison.Ordinal);
+        result.DoesNotEmitSource("Person_ExcelMapper.g.cs");
+        result.DoesNotEmitSource("ExcelGen_Dispatcher.g.cs");
+        Assert.Null(result.RunResult.Results.Single().Exception);
+        result.Compiles();
+    }
+
+    [Fact]
+    public void Generates_valid_types_when_another_type_has_invalid_formatting()
+    {
+        var result = GeneratorTestHarness.Run("""
+            using ExcelGen.Abstractions;
+            [ExcelClass] public class InvalidPerson
+            {
+                [ExcelColumn(HorizontalAlignment = (ExcelHorizontalAlignment)99)]
+                public string Name { get; set; } = "";
+            }
+
+            [ExcelClass] public class ValidPerson
+            {
+                [ExcelColumn(WrapText = WrapText.Wrap)]
+                public string Name { get; set; } = "";
+            }
+            """);
+
+        result.ErrorDiagnostic("EXCELGEN016");
+        result.DoesNotEmitSource("InvalidPerson_ExcelMapper.g.cs");
+        result.EmitsSource("ValidPerson_ExcelMapper.g.cs");
+        result.EmitsSource("ExcelGen_Dispatcher.g.cs");
+        Assert.DoesNotContain(
+            "InvalidPerson",
+            result.GeneratedSource("ExcelGen_Dispatcher.g.cs"),
+            StringComparison.Ordinal);
+        result.Compiles();
+    }
 }

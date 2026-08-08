@@ -20,3 +20,4 @@ EXCELGEN012 | ExcelGen | Warning | Explicit number format is empty
 EXCELGEN013 | ExcelGen | Error | Annotated property cannot be mapped
 EXCELGEN014 | ExcelGen | Error | Annotated model type cannot be generated safely
 EXCELGEN015 | ExcelGen | Error | Annotated model types have colliding generated names
+EXCELGEN016 | ExcelGen | Error | Formatting option has an unsupported enum value

@@ -28,6 +28,7 @@ internal static class ExcelGenValidator
 
         ValidateHeaderColor(type, context);
         isValid &= ValidateFontSize(type, context);
+        isValid &= ValidateClassFormatting(type, context);
 
         var annotatedProperties = ExcelTypeMetadata.GetAnnotatedProperties(type);
         isValid &= ValidateColumnProperties(type, annotatedProperties, context);
@@ -44,6 +45,7 @@ internal static class ExcelGenValidator
         isValid &= ValidateColumnNames(type, properties, context);
         isValid &= ValidateColumnOrders(type, properties, context);
         isValid &= ValidateColumnWidths(type, properties, context);
+        isValid &= ValidateColumnFormatting(type, properties, context);
         ValidateEmptyFormats(type, properties, context);
         ValidateOrderGaps(type, properties, context);
         return isValid;
@@ -113,6 +115,16 @@ internal static class ExcelGenValidator
             return true;
 
         Report(context, ExcelGenDiagnostics.InvalidFontSize, type, type.Name, value);
+        return false;
+    }
+
+    private static bool ValidateClassFormatting(INamedTypeSymbol type, SourceProductionContext context)
+    {
+        var wrapText = ExcelTypeMetadata.GetClassEnumArgument(type, "WrapText");
+        if (wrapText is null or 0 or 1)
+            return true;
+
+        ReportInvalidFormattingValue(context, type, type, "WrapText", wrapText.Value);
         return false;
     }
 
@@ -254,6 +266,72 @@ internal static class ExcelGenValidator
 
         return isValid;
     }
+
+    private static bool ValidateColumnFormatting(
+        INamedTypeSymbol type,
+        IEnumerable<IPropertySymbol> properties,
+        SourceProductionContext context)
+    {
+        var isValid = true;
+        foreach (var property in properties)
+        {
+            isValid &= ValidateFormattingValue(
+                type,
+                property,
+                "HorizontalAlignment",
+                ExcelTypeMetadata.GetColumnEnumArgument(property, "HorizontalAlignment"),
+                0,
+                7,
+                context);
+            isValid &= ValidateFormattingValue(
+                type,
+                property,
+                "VerticalAlignment",
+                ExcelTypeMetadata.GetColumnEnumArgument(property, "VerticalAlignment"),
+                0,
+                4,
+                context);
+            isValid &= ValidateFormattingValue(
+                type,
+                property,
+                "WrapText",
+                ExcelTypeMetadata.GetColumnEnumArgument(property, "WrapText"),
+                -1,
+                1,
+                context);
+        }
+
+        return isValid;
+    }
+
+    private static bool ValidateFormattingValue(
+        INamedTypeSymbol type,
+        IPropertySymbol property,
+        string propertyName,
+        int? value,
+        int minimum,
+        int maximum,
+        SourceProductionContext context)
+    {
+        if (value == null || value >= minimum && value <= maximum)
+            return true;
+
+        ReportInvalidFormattingValue(context, type, property, propertyName, value.Value);
+        return false;
+    }
+
+    private static void ReportInvalidFormattingValue(
+        SourceProductionContext context,
+        INamedTypeSymbol type,
+        ISymbol target,
+        string propertyName,
+        int value) =>
+        context.ReportDiagnostic(Diagnostic.Create(
+            ExcelGenDiagnostics.InvalidFormattingValue,
+            target.Locations.FirstOrDefault(),
+            propertyName,
+            target is IPropertySymbol property ? $"{type.ToDisplayString()}.{property.Name}" : type.ToDisplayString(),
+            value));
 
     private static void ValidateEmptyFormats(
         INamedTypeSymbol type,

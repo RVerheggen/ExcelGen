@@ -24,7 +24,7 @@ FontName | Supported | Set the worksheet font name when explicitly configured
 FontSize | Supported | Set a positive worksheet font size when explicitly configured
 HeaderBackgroundColor | Supported | Set the header background using `#RRGGBB`
 AllowOrderGaps | Supported | Suppress warnings for gaps in column order
-WrapText | Planned | Configure default worksheet wrap behavior
+WrapText | Supported | Set default wrap behavior for every worksheet cell; accepts `None` or `Wrap`
 
 ---
 
@@ -45,14 +45,16 @@ ColumnName | Supported | Non-empty header text; defaults to the property name wh
 Format | Supported | Excel number/date format; empty explicit values produce a warning
 Width | Supported | Positive fixed width applied after automatic sizing
 Order | Supported | Positive, one-based explicit column position; omit it for implicit ordering
-IsHidden | Planned | Hide the generated column
-HorizontalAlignment | Planned | Set horizontal cell alignment
-VerticalAlignment | Planned | Set vertical cell alignment
-WrapText | Planned | Override class-level wrap behavior
+IsHidden | Supported | Hide or explicitly show the entire generated column
+HorizontalAlignment | Supported | Set horizontal alignment for the entire generated column
+VerticalAlignment | Supported | Set vertical alignment for the entire generated column
+WrapText | Supported | Override class-level wrapping with `None` or `Wrap`; defaults to `Inherit`
 
-### Planned formatting properties
+### Formatting scope and precedence
 
-`IsHidden`, `HorizontalAlignment`, `VerticalAlignment`, and both class- and column-level `WrapText` are part of the abstractions for forward compatibility. The current generator does not read them and the runtime does not apply them yet.
+Class-level `WrapText` is the worksheet default and applies to headers, data, and cells added later. Column-level wrapping and alignment apply to the entire generated column, including its header and future cells. `WrapText.Inherit` leaves the worksheet setting unchanged, while an explicit `WrapText.None` or `WrapText.Wrap` overrides it for that column.
+
+Column formatting is applied before automatic sizing. Explicit widths are applied after automatic sizing, and visibility is applied last. This ensures that a configured width wins over `AutoSizeColumns` and that hidden columns retain their final layout.
 
 ---
 
@@ -64,4 +66,6 @@ WrapText | Planned | Override class-level wrap behavior
 - Static properties, indexers, non-public properties, and properties without a public getter are invalid columns.
 - Assigning zero or a negative `Order` explicitly is invalid. To use implicit ordering, omit `Order` instead of assigning `0` or `-1`.
 - Explicit `Width` and `FontSize` values must be greater than zero.
+- `WrapText.Inherit` is valid only on `ExcelColumnAttribute`; using it on `ExcelClassAttribute` is invalid.
+- Invalid casted wrap-text or alignment enum values produce `EXCELGEN016`.
 - Generic, nested, static, and non-public `[ExcelClass]` types are not supported.

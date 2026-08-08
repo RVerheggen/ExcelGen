@@ -21,6 +21,7 @@ EXCELGEN012 | Warning | An explicitly assigned number format is empty or whitesp
 EXCELGEN013 | Error | `[ExcelColumn]` is applied to a static property, indexer, non-public property, or property without a public getter
 EXCELGEN014 | Error | `[ExcelClass]` is applied to a static, generic, nested, or non-public type
 EXCELGEN015 | Error | Multiple annotated types have the same simple name and would produce colliding generated names
+EXCELGEN016 | Error | A wrap-text or alignment property has an unsupported enum value, including class-level `WrapText.Inherit`
 
 Nullable numeric types and `DateTime?` support number formats. Unsupported nullable property types receive `EXCELGEN003` instead of an additional `EXCELGEN007`.
 

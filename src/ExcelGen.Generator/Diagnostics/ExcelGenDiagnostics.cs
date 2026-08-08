@@ -128,4 +128,12 @@ internal static class ExcelGenDiagnostics
             Category,
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor InvalidFormattingValue =
+        new("EXCELGEN016",
+            "Invalid formatting value",
+            "Formatting property '{0}' on '{1}' has unsupported value '{2}'",
+            Category,
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
 }

@@ -9,6 +9,20 @@ namespace ExcelGen.Runtime;
 public static partial class ExcelGenRuntime
 {
     /// <summary>
+    /// Apply the default wrap-text behavior for the worksheet.
+    /// </summary>
+    public static void SetWorksheetWrapText(ExcelWorksheet worksheet, WrapText wrapText)
+    {
+        var ws = WorkbookFactory.UnwrapWorksheet(worksheet);
+        ws.Style.Alignment.WrapText = wrapText switch
+        {
+            WrapText.None => false,
+            WrapText.Wrap => true,
+            _ => throw new ArgumentOutOfRangeException(nameof(wrapText), wrapText, "Unsupported worksheet wrap-text value")
+        };
+    }
+
+    /// <summary>
     /// Apply a default font for the worksheet.
     /// </summary>
     public static void SetDefaultFont(ExcelWorksheet worksheet, string? fontName, double fontSize)

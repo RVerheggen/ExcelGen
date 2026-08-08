@@ -21,8 +21,7 @@ public sealed class ExcelColumnAttribute : Attribute
     public string? Format { get; set; }
 
     /// <summary>
-    /// Reserved for future column visibility support.
-    /// The current generator does not apply this value.
+    /// Whether the generated Excel column is hidden.
     /// </summary>
     public bool IsHidden { get; set; }
 
@@ -40,22 +39,20 @@ public sealed class ExcelColumnAttribute : Attribute
     public int Order { get; set; } = -1;
     
     /// <summary>
-    /// Reserved for future horizontal alignment support.
-    /// The current generator does not apply this value.
+    /// Horizontal alignment for every cell in the generated Excel column.
     /// </summary>
     public ExcelHorizontalAlignment HorizontalAlignment { get; set; }
         = ExcelHorizontalAlignment.General;
 
     /// <summary>
-    /// Reserved for future vertical alignment support.
-    /// The current generator does not apply this value.
+    /// Vertical alignment for every cell in the generated Excel column.
     /// </summary>
     public ExcelVerticalAlignment VerticalAlignment { get; set; }
         = ExcelVerticalAlignment.Bottom;
 
     /// <summary>
-    /// Reserved for future column-level wrap text support.
-    /// The current generator does not apply this value.
+    /// Wrap-text behavior for every cell in the generated Excel column.
+    /// Defaults to inheriting the worksheet-level setting.
     /// </summary>
-    public WrapText? WrapText { get; set; }
+    public WrapText WrapText { get; set; } = WrapText.Inherit;
 }

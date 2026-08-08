@@ -1,0 +1,73 @@
+using ClosedXML.Excel;
+using ExcelGen.Abstractions;
+using ExcelGen.Runtime;
+
+namespace ExcelGen.Generator.Tests;
+
+public class FormattingRuntimeTests
+{
+    [Fact]
+    public void Worksheet_and_column_styles_apply_to_existing_and_future_cells()
+    {
+        var workbook = WorkbookFactory.Create();
+        var worksheet = ExcelGenRuntime.EnsureWorksheet(workbook, "People");
+
+        ExcelGenRuntime.SetCellValue(worksheet, 1, 1, "Existing");
+        ExcelGenRuntime.SetWorksheetWrapText(worksheet, WrapText.Wrap);
+        ExcelGenRuntime.SetColumnWrapText(worksheet, 1, WrapText.None);
+        ExcelGenRuntime.SetColumnHorizontalAlignment(worksheet, 1, ExcelHorizontalAlignment.CenterContinuous);
+        ExcelGenRuntime.SetColumnVerticalAlignment(worksheet, 1, ExcelVerticalAlignment.Distributed);
+        ExcelGenRuntime.SetCellValue(worksheet, 2, 1, "Future");
+        ExcelGenRuntime.SetCellValue(worksheet, 1, 2, "Worksheet default");
+
+        using var reopened = Open(workbook);
+        var sheet = reopened.Worksheet("People");
+
+        Assert.False(sheet.Cell(1, 1).Style.Alignment.WrapText);
+        Assert.False(sheet.Cell(2, 1).Style.Alignment.WrapText);
+        Assert.True(sheet.Cell(1, 2).Style.Alignment.WrapText);
+        Assert.Equal(XLAlignmentHorizontalValues.CenterContinuous, sheet.Cell(1, 1).Style.Alignment.Horizontal);
+        Assert.Equal(XLAlignmentHorizontalValues.CenterContinuous, sheet.Cell(2, 1).Style.Alignment.Horizontal);
+        Assert.Equal(XLAlignmentVerticalValues.Distributed, sheet.Cell(1, 1).Style.Alignment.Vertical);
+        Assert.Equal(XLAlignmentVerticalValues.Distributed, sheet.Cell(2, 1).Style.Alignment.Vertical);
+    }
+
+    [Fact]
+    public void Visibility_and_explicit_width_are_preserved_after_auto_sizing()
+    {
+        var workbook = WorkbookFactory.Create();
+        var worksheet = ExcelGenRuntime.EnsureWorksheet(workbook, "People");
+        ExcelGenRuntime.SetCellValue(worksheet, 1, 1, "Content wide enough to auto-size");
+
+        ExcelGenRuntime.AdjustColumnsToContents(worksheet);
+        ExcelGenRuntime.SetColumnWidth(worksheet, 1, 27.5);
+        ExcelGenRuntime.SetColumnHidden(worksheet, 1, true);
+        ExcelGenRuntime.SetColumnHidden(worksheet, 2, true);
+        ExcelGenRuntime.SetColumnHidden(worksheet, 2, false);
+
+        using var reopened = Open(workbook);
+        var sheet = reopened.Worksheet("People");
+
+        Assert.InRange(sheet.Column(1).Width, 27.49, 27.51);
+        Assert.True(sheet.Column(1).IsHidden);
+        Assert.False(sheet.Column(2).IsHidden);
+    }
+
+    [Fact]
+    public void Runtime_rejects_invalid_formatting_values()
+    {
+        var workbook = WorkbookFactory.Create();
+        var worksheet = ExcelGenRuntime.EnsureWorksheet(workbook, "People");
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ExcelGenRuntime.SetWorksheetWrapText(worksheet, (WrapText)2));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ExcelGenRuntime.SetColumnWrapText(worksheet, 1, (WrapText)2));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ExcelGenRuntime.SetColumnHorizontalAlignment(worksheet, 1, (ExcelHorizontalAlignment)8));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ExcelGenRuntime.SetColumnVerticalAlignment(worksheet, 1, (ExcelVerticalAlignment)5));
+    }
+
+    private static XLWorkbook Open(ExcelWorkbook workbook) => new(new MemoryStream(workbook.ToByteArray()));
+}

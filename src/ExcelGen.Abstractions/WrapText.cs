@@ -6,7 +6,13 @@
 public enum WrapText
 {
     /// <summary>
-    /// Do not wrap text (default).
+    /// Inherit the worksheet-level wrap-text setting.
+    /// This value is only valid for column-level configuration.
+    /// </summary>
+    Inherit = -1,
+
+    /// <summary>
+    /// Do not wrap text.
     /// </summary>
     None = 0,
 

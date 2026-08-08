@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Microsoft.CodeAnalysis;
@@ -32,7 +33,9 @@ internal static class ExcelMapperEmitter
                 CreateWriteSheetMethod(type),
                 CreateWriteHeaderMethod(type),
                 CreateWriteRowMethod(type),
-                CreateApplyColumnWidthsMethod(type));
+                CreateApplyColumnStylesMethod(type),
+                CreateApplyColumnWidthsMethod(type),
+                CreateApplyColumnVisibilityMethod(type));
 
     private static MethodDeclarationSyntax CreateWriteSheetMethod(INamedTypeSymbol type)
     {
@@ -45,9 +48,12 @@ internal static class ExcelMapperEmitter
         };
 
         AddFontStatement(type, statements);
+        AddWorksheetWrapStatement(type, statements);
         AddHeaderColorStatement(type, statements);
+        statements.Add(ParseStatement("ApplyColumnStyles(ws);"));
         AddAutoSizeStatement(type, statements);
         statements.Add(ParseStatement("ApplyExplicitColumnWidths(ws);"));
+        statements.Add(ParseStatement("ApplyColumnVisibility(ws);"));
 
         return MethodDeclaration(PredefinedType(Token(SyntaxKind.VoidKeyword)), "WriteSheet")
             .AddModifiers(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword))
@@ -83,6 +89,18 @@ internal static class ExcelMapperEmitter
         statements.Add(ParseStatement(
             $"ExcelGenRuntime.SetHeaderBackgroundColor(ws, {color.R}, {color.G}, {color.B}, " +
             $"{ExcelColumnOrdering.GetLastColumnIndex(type)});"));
+    }
+
+    private static void AddWorksheetWrapStatement(
+        INamedTypeSymbol type,
+        ICollection<StatementSyntax> statements)
+    {
+        var wrapText = ExcelTypeMetadata.GetClassEnumArgument(type, "WrapText");
+        if (wrapText != null)
+        {
+            statements.Add(ParseStatement(
+                $"ExcelGenRuntime.SetWorksheetWrapText(ws, {GetWrapTextExpression(wrapText.Value)});"));
+        }
     }
 
     private static void AddAutoSizeStatement(INamedTypeSymbol type, ICollection<StatementSyntax> statements)
@@ -150,4 +168,98 @@ internal static class ExcelMapperEmitter
             statements,
             GeneratorHelpers.Parameter("ws", "ExcelWorksheet"));
     }
+
+    private static MethodDeclarationSyntax CreateApplyColumnStylesMethod(INamedTypeSymbol type)
+    {
+        var statements = new List<StatementSyntax>();
+        foreach (var column in ExcelColumnOrdering.GetColumns(type))
+        {
+            AddColumnAlignmentStatements(column, statements);
+
+            var wrapText = ExcelTypeMetadata.GetColumnEnumArgument(column.Property, "WrapText");
+            if (wrapText is not null and not -1)
+            {
+                statements.Add(ParseStatement(
+                    $"ExcelGenRuntime.SetColumnWrapText(ws, {column.ExcelIndex}, " +
+                    $"{GetWrapTextExpression(wrapText.Value)});"));
+            }
+        }
+
+        return GeneratorHelpers.VoidMethod(
+            "ApplyColumnStyles",
+            statements,
+            GeneratorHelpers.Parameter("ws", "ExcelWorksheet"));
+    }
+
+    private static void AddColumnAlignmentStatements(
+        ExcelColumnInfo column,
+        ICollection<StatementSyntax> statements)
+    {
+        var horizontal = ExcelTypeMetadata.GetColumnEnumArgument(column.Property, "HorizontalAlignment");
+        if (horizontal != null)
+        {
+            statements.Add(ParseStatement(
+                $"ExcelGenRuntime.SetColumnHorizontalAlignment(ws, {column.ExcelIndex}, " +
+                $"{GetHorizontalAlignmentExpression(horizontal.Value)});"));
+        }
+
+        var vertical = ExcelTypeMetadata.GetColumnEnumArgument(column.Property, "VerticalAlignment");
+        if (vertical != null)
+        {
+            statements.Add(ParseStatement(
+                $"ExcelGenRuntime.SetColumnVerticalAlignment(ws, {column.ExcelIndex}, " +
+                $"{GetVerticalAlignmentExpression(vertical.Value)});"));
+        }
+    }
+
+    private static MethodDeclarationSyntax CreateApplyColumnVisibilityMethod(INamedTypeSymbol type)
+    {
+        var statements = new List<StatementSyntax>();
+        foreach (var column in ExcelColumnOrdering.GetColumns(type))
+        {
+            var value = ExcelTypeMetadata.GetColumnArgument(column.Property, "IsHidden");
+            if (bool.TryParse(value, out var isHidden))
+            {
+                statements.Add(ParseStatement(
+                    $"ExcelGenRuntime.SetColumnHidden(ws, {column.ExcelIndex}, " +
+                    $"{isHidden.ToString().ToLowerInvariant()});"));
+            }
+        }
+
+        return GeneratorHelpers.VoidMethod(
+            "ApplyColumnVisibility",
+            statements,
+            GeneratorHelpers.Parameter("ws", "ExcelWorksheet"));
+    }
+
+    private static string GetWrapTextExpression(int value) => value switch
+    {
+        -1 => "WrapText.Inherit",
+        0 => "WrapText.None",
+        1 => "WrapText.Wrap",
+        _ => throw new InvalidOperationException("Wrap-text value was not validated")
+    };
+
+    private static string GetHorizontalAlignmentExpression(int value) => value switch
+    {
+        0 => "ExcelHorizontalAlignment.General",
+        1 => "ExcelHorizontalAlignment.Left",
+        2 => "ExcelHorizontalAlignment.Center",
+        3 => "ExcelHorizontalAlignment.Right",
+        4 => "ExcelHorizontalAlignment.Fill",
+        5 => "ExcelHorizontalAlignment.Justify",
+        6 => "ExcelHorizontalAlignment.CenterContinuous",
+        7 => "ExcelHorizontalAlignment.Distributed",
+        _ => throw new InvalidOperationException("Horizontal-alignment value was not validated")
+    };
+
+    private static string GetVerticalAlignmentExpression(int value) => value switch
+    {
+        0 => "ExcelVerticalAlignment.Top",
+        1 => "ExcelVerticalAlignment.Center",
+        2 => "ExcelVerticalAlignment.Bottom",
+        3 => "ExcelVerticalAlignment.Justify",
+        4 => "ExcelVerticalAlignment.Distributed",
+        _ => throw new InvalidOperationException("Vertical-alignment value was not validated")
+    };
 }
