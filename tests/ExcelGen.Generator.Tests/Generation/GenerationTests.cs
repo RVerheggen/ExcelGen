@@ -33,8 +33,8 @@ public class GenerationTests
         result.HasNoGeneratorDiagnostics();
         result.Compiles();
         Assert.Equal(2, result.RunResult.Results.Single().GeneratedSources.Length);
-        Assert.Contains("Person_ExcelMapper.g.cs", result.RunResult.Results.Single().GeneratedSources.Select(source => source.HintName));
-        Assert.Contains("ExcelGen_Dispatcher.g.cs", result.RunResult.Results.Single().GeneratedSources.Select(source => source.HintName));
+        result.EmitsSource("Person_ExcelMapper.g.cs");
+        result.EmitsSource("ExcelGen_Dispatcher.g.cs");
     }
 
     [Fact]

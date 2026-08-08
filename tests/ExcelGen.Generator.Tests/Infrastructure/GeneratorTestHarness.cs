@@ -8,35 +8,16 @@ using Microsoft.CodeAnalysis.CSharp;
 
 namespace ExcelGen.Generator.Tests;
 
-internal sealed record GeneratorTestContext(
-    Compilation OriginalCompilation,
-    Compilation UpdatedCompilation,
-    GeneratorDriverRunResult RunResult,
-    ImmutableArray<Diagnostic> DriverDiagnostics)
-{
-    public ImmutableArray<Diagnostic> GeneratorDiagnostics => RunResult.Diagnostics;
-
-    public ImmutableArray<Diagnostic> CompilationErrors => UpdatedCompilation
-        .GetDiagnostics()
-        .Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
-        .ToImmutableArray();
-
-    public string GeneratedSource(string hintName) => RunResult.Results
-        .SelectMany(static result => result.GeneratedSources)
-        .Single(source => source.HintName == hintName)
-        .SourceText
-        .ToString();
-}
-
 internal static class GeneratorTestHarness
 {
     private static readonly ImmutableArray<MetadataReference> References = CreateReferences();
 
     public static GeneratorTestContext Run(string source)
     {
+        var parseOptions = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview);
         var compilation = CSharpCompilation.Create(
             assemblyName: "ExcelGen.Generator.Tests.Input",
-            syntaxTrees: [CSharpSyntaxTree.ParseText(source, CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview))],
+            syntaxTrees: [CSharpSyntaxTree.ParseText(source, parseOptions)],
             references: References,
             options: new CSharpCompilationOptions(
                 OutputKind.DynamicallyLinkedLibrary,
@@ -44,8 +25,7 @@ internal static class GeneratorTestHarness
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             generators: [new ExcelGenGenerator().AsSourceGenerator()],
-            parseOptions: CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview));
-
+            parseOptions: parseOptions);
         driver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out var updatedCompilation,
