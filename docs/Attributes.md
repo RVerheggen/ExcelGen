@@ -6,7 +6,7 @@ ExcelGen uses attributes to control how Excel output is generated.
 
 ## ExcelClassAttribute
 
-Applied to a class to enable Excel generation.
+Applied to a class or record class to enable Excel generation.
 
 ```csharp
 [ExcelClass]
@@ -49,6 +49,24 @@ IsHidden | Supported | Hide or explicitly show the entire generated column
 HorizontalAlignment | Supported | Set horizontal alignment for the entire generated column
 VerticalAlignment | Supported | Set vertical alignment for the entire generated column
 WrapText | Supported | Override class-level wrapping with `None` or `Wrap`; defaults to `Inherit`
+
+### Records
+
+Annotate properties in the record body as usual. For positional parameters, target the generated property:
+
+```csharp
+[ExcelClass]
+public record ReportRow([property: ExcelColumn] string Name);
+```
+
+### Inheritance
+
+Columns declared on base classes are included, also when the base class lives in another project. The base class does not need `[ExcelClass]`.
+
+- Without an explicit `Order`, base-class columns come before those of the derived class.
+- `Order` values share one sequence across the whole hierarchy, so duplicates between base and derived classes are errors.
+- An overriding property keeps the position of the base property. It uses its own `[ExcelColumn]` if present, and the base property's otherwise.
+- A property hidden with `new` is not exported. Annotate the new property to export that one instead.
 
 ### Formatting scope and precedence
 

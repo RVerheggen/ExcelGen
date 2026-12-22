@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Microsoft.CodeAnalysis;
@@ -10,9 +11,8 @@ internal static class ExcelTypeMetadata
     public static string GetHintName(INamedTypeSymbol type) => type.Name;
 
     public static IPropertySymbol[] GetAnnotatedProperties(INamedTypeSymbol type) =>
-        type.GetMembers()
-            .OfType<IPropertySymbol>()
-            .Where(static property => property.GetAttributes().Any(IsExcelColumnAttribute))
+        GetVisibleProperties(type)
+            .Where(static property => GetColumnAttribute(property) != null)
             .ToArray();
 
     public static IPropertySymbol[] GetMappableProperties(INamedTypeSymbol type) =>
@@ -22,7 +22,7 @@ internal static class ExcelTypeMetadata
         !property.IsStatic &&
         property.Parameters.Length == 0 &&
         property.DeclaredAccessibility == Accessibility.Public &&
-        property.GetMethod?.DeclaredAccessibility == Accessibility.Public;
+        GetGetter(property)?.DeclaredAccessibility == Accessibility.Public;
 
     public static bool IsExcelClassAttribute(AttributeData attribute) =>
         IsAttribute(attribute, GeneratorNames.ExcelClassAttribute);
@@ -125,8 +125,80 @@ internal static class ExcelTypeMetadata
 
     public static string? GetColumnArgument(IPropertySymbol property, string name)
     {
-        var attribute = property.GetAttributes().FirstOrDefault(IsExcelColumnAttribute);
-        return GetNamedArgument(attribute, name);
+        return GetNamedArgument(GetColumnAttribute(property), name);
+    }
+
+    /// <summary>
+    /// Lists declared and inherited properties, base types first. An override keeps the position of the
+    /// property it overrides, and a member declared with <c>new</c> removes the property it hides.
+    /// </summary>
+    private static List<IPropertySymbol> GetVisibleProperties(INamedTypeSymbol type)
+    {
+        var hierarchy = new Stack<INamedTypeSymbol>();
+        for (var current = type; current != null; current = current.BaseType)
+            hierarchy.Push(current);
+
+        var properties = new List<IPropertySymbol>();
+        foreach (var current in hierarchy)
+        {
+            var declared = new List<IPropertySymbol>();
+            foreach (var member in current.GetMembers())
+            {
+                var property = member as IPropertySymbol;
+                if (property is { IsOverride: true, IsIndexer: false })
+                {
+                    var index = properties.FindIndex(candidate => HasSameName(candidate, property));
+                    if (index >= 0)
+                    {
+                        properties[index] = property;
+                        continue;
+                    }
+                }
+                else if (property is not { IsIndexer: true } && IsAccessibleToGeneratedCode(member, type))
+                {
+                    properties.RemoveAll(candidate => HasSameName(candidate, member));
+                }
+
+                if (property != null)
+                    declared.Add(property);
+            }
+
+            properties.AddRange(declared);
+        }
+
+        return properties;
+    }
+
+    private static bool HasSameName(ISymbol left, ISymbol right) =>
+        string.Equals(left.Name, right.Name, StringComparison.Ordinal);
+
+    private static bool IsAccessibleToGeneratedCode(ISymbol member, INamedTypeSymbol type) =>
+        member.DeclaredAccessibility == Accessibility.Public ||
+        member.DeclaredAccessibility is Accessibility.Internal or Accessibility.ProtectedOrInternal &&
+        SymbolEqualityComparer.Default.Equals(member.ContainingAssembly, type.ContainingAssembly);
+
+    // An override without its own attribute uses the attribute of the property it overrides.
+    private static AttributeData? GetColumnAttribute(IPropertySymbol property)
+    {
+        for (var current = property; current != null; current = current.OverriddenProperty)
+        {
+            if (current.GetAttributes().FirstOrDefault(IsExcelColumnAttribute) is { } attribute)
+                return attribute;
+        }
+
+        return null;
+    }
+
+    // An override may declare only a setter and inherit its getter.
+    private static IMethodSymbol? GetGetter(IPropertySymbol property)
+    {
+        for (var current = property; current != null; current = current.OverriddenProperty)
+        {
+            if (current.GetMethod is { } getter)
+                return getter;
+        }
+
+        return null;
     }
 
     private static string? GetNamedArgument(AttributeData? attribute, string name)

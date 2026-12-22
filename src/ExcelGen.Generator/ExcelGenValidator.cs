@@ -79,7 +79,7 @@ internal static class ExcelGenValidator
         {
             context.ReportDiagnostic(Diagnostic.Create(
                 ExcelGenDiagnostics.InvalidColumnProperty,
-                property.Locations.FirstOrDefault(),
+                GetLocation(type, property),
                 property.Name,
                 type.Name,
                 GetInvalidPropertyReason(property)));
@@ -137,7 +137,7 @@ internal static class ExcelGenValidator
         {
             context.ReportDiagnostic(Diagnostic.Create(
                 ExcelGenDiagnostics.UnsupportedPropertyType,
-                property.Locations.FirstOrDefault(),
+                GetLocation(type, property),
                 property.Name,
                 type.Name,
                 property.Type.ToDisplayString()));
@@ -163,7 +163,7 @@ internal static class ExcelGenValidator
 
             context.ReportDiagnostic(Diagnostic.Create(
                 ExcelGenDiagnostics.UnsupportedNullableFormat,
-                property.Locations.FirstOrDefault(),
+                GetLocation(type, property),
                 property.Name,
                 type.Name,
                 format,
@@ -190,7 +190,7 @@ internal static class ExcelGenValidator
         {
             context.ReportDiagnostic(Diagnostic.Create(
                 ExcelGenDiagnostics.EmptyColumnName,
-                column.Property.Locations.FirstOrDefault(),
+                GetLocation(type, column.Property),
                 column.Property.Name,
                 type.Name));
             isValid = false;
@@ -231,7 +231,7 @@ internal static class ExcelGenValidator
         {
             context.ReportDiagnostic(Diagnostic.Create(
                 ExcelGenDiagnostics.NonPositiveColumnOrder,
-                column.Property.Locations.FirstOrDefault(),
+                GetLocation(type, column.Property),
                 column.Property.Name,
                 type.Name,
                 column.Order));
@@ -257,7 +257,7 @@ internal static class ExcelGenValidator
 
             context.ReportDiagnostic(Diagnostic.Create(
                 ExcelGenDiagnostics.InvalidColumnWidth,
-                property.Locations.FirstOrDefault(),
+                GetLocation(type, property),
                 property.Name,
                 type.Name,
                 value));
@@ -328,7 +328,7 @@ internal static class ExcelGenValidator
         int value) =>
         context.ReportDiagnostic(Diagnostic.Create(
             ExcelGenDiagnostics.InvalidFormattingValue,
-            target.Locations.FirstOrDefault(),
+            GetLocation(type, target),
             propertyName,
             target is IPropertySymbol property ? $"{type.ToDisplayString()}.{property.Name}" : type.ToDisplayString(),
             value));
@@ -345,7 +345,7 @@ internal static class ExcelGenValidator
             {
                 context.ReportDiagnostic(Diagnostic.Create(
                     ExcelGenDiagnostics.EmptyNumberFormat,
-                    property.Locations.FirstOrDefault(),
+                    GetLocation(type, property),
                     property.Name,
                     type.Name));
             }
@@ -388,6 +388,13 @@ internal static class ExcelGenValidator
 
         return missing;
     }
+
+    // Roslyn rejects source locations from other compilations, so a property inherited from another
+    // project is reported on the model type instead.
+    private static Location? GetLocation(INamedTypeSymbol type, ISymbol target) =>
+        SymbolEqualityComparer.Default.Equals(target.ContainingAssembly, type.ContainingAssembly)
+            ? target.Locations.FirstOrDefault()
+            : type.Locations.FirstOrDefault();
 
     private static void Report(
         SourceProductionContext context,

@@ -1,5 +1,6 @@
 using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace ExcelGen.Generator;
@@ -17,7 +18,8 @@ public sealed class ExcelGenGenerator : IIncrementalGenerator
     }
 
     private static bool IsCandidate(SyntaxNode node, System.Threading.CancellationToken cancellationToken) =>
-        node is ClassDeclarationSyntax { AttributeLists.Count: > 0 };
+        node is TypeDeclarationSyntax { AttributeLists.Count: > 0 } &&
+        (node.IsKind(SyntaxKind.ClassDeclaration) || node.IsKind(SyntaxKind.RecordDeclaration));
 
     private static INamedTypeSymbol? GetCandidate(
         GeneratorSyntaxContext context,

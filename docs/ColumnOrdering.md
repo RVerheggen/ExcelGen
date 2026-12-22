@@ -24,7 +24,7 @@ Positive values reserve that exact position. Duplicate, zero, and negative expli
 
 Columns without an explicit `Order` fill the lowest unreserved positions from left to right.
 
-Their relative order is determined by their declaration order in the class.
+Their relative order is determined by their declaration order in the class. Columns inherited from base classes come first.
 
 ```c#
 [ExcelColumn(Order = 1)]
