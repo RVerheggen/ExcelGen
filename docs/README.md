@@ -27,7 +27,9 @@ By annotating your model classes with attributes, ExcelGen generates optimized E
 
 ## Installation
 
-> **Planned:** the NuGet packaging and publishing workflow is not present in this repository yet. The command below applies once the `ExcelGen` package is published.
+> **Planned:** the package is not published on nuget.org yet. Until then, create it with `dotnet pack src/ExcelGen.Runtime --output artifacts`.
+
+ExcelGen needs the .NET 8 SDK or later, or Visual Studio 2022 version 17.3 or later. Projects can target .NET 8 or later, or anything else that supports .NET Standard 2.0.
 
 ```shell
 dotnet add package ExcelGen

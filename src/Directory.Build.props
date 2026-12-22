@@ -7,6 +7,8 @@
         <EmbedUntrackedSources>true</EmbedUntrackedSources>
         <LangVersion>latest</LangVersion>
         <Nullable>enable</Nullable>
+        <!-- Everything ships in the single ExcelGen package, which ExcelGen.Runtime creates. -->
+        <IsPackable>false</IsPackable>
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="Meziantou.Analyzer" Version="2.0.264">
