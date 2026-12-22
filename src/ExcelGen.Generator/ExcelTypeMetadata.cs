@@ -8,8 +8,6 @@ namespace ExcelGen.Generator;
 
 internal static class ExcelTypeMetadata
 {
-    public static string GetHintName(INamedTypeSymbol type) => type.Name;
-
     public static IPropertySymbol[] GetAnnotatedProperties(INamedTypeSymbol type) =>
         GetVisibleProperties(type)
             .Where(static property => GetColumnAttribute(property) != null)

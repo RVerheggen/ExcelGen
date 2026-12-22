@@ -23,9 +23,6 @@ internal static class ExcelColumnOrdering
         return result.OfType<ExcelColumnInfo>().ToArray();
     }
 
-    public static int GetLastColumnIndex(INamedTypeSymbol type) =>
-        GetColumns(type).Select(static column => column.ExcelIndex).DefaultIfEmpty(0).Max();
-
     private static void PlaceExplicitColumns(
         IReadOnlyList<IPropertySymbol> properties,
         IReadOnlyList<int?> orders,

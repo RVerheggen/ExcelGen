@@ -20,6 +20,7 @@ By annotating your model classes with attributes, ExcelGen generates optimized E
 - Column visibility, alignment, and worksheet/column wrap-text overrides
 - Compile-time diagnostics for invalid configurations
 - Writes .xlsx files directly, without other packages at runtime
+- Works with trimming and Native AOT
 - Low memory use: rows are written to the file format immediately instead of being kept as objects
 
 ---

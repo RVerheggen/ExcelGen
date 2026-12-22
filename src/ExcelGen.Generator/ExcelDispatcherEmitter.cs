@@ -9,7 +9,7 @@ namespace ExcelGen.Generator;
 
 internal static class ExcelDispatcherEmitter
 {
-    public static string Emit(INamedTypeSymbol[] types)
+    public static string Emit(IReadOnlyList<ExcelTypeName> types)
     {
         var namespaceDeclaration = NamespaceDeclaration(ParseName("ExcelGen.Runtime"))
             .AddMembers(CreateMapperClass(types), CreateExtensionsClass())
@@ -26,13 +26,13 @@ internal static class ExcelDispatcherEmitter
             .ToFullString();
     }
 
-    private static ClassDeclarationSyntax CreateMapperClass(INamedTypeSymbol[] types) =>
+    private static ClassDeclarationSyntax CreateMapperClass(IReadOnlyList<ExcelTypeName> types) =>
         ClassDeclaration("ExcelMapper")
             .AddModifiers(Token(SyntaxKind.InternalKeyword), Token(SyntaxKind.StaticKeyword))
             .AddTypeParameterListParameters(TypeParameter("T"))
             .AddMembers(CreateWriteSheetMethod(types));
 
-    private static MethodDeclarationSyntax CreateWriteSheetMethod(INamedTypeSymbol[] types)
+    private static MethodDeclarationSyntax CreateWriteSheetMethod(IReadOnlyList<ExcelTypeName> types)
     {
         var switchStatement = SwitchStatement(TypeOfExpression(IdentifierName("T")))
             .WithSections(List(CreateSwitchSections(types)));
@@ -46,7 +46,7 @@ internal static class ExcelDispatcherEmitter
             .WithBody(Block(switchStatement));
     }
 
-    private static IEnumerable<SwitchSectionSyntax> CreateSwitchSections(IEnumerable<INamedTypeSymbol> types)
+    private static IEnumerable<SwitchSectionSyntax> CreateSwitchSections(IEnumerable<ExcelTypeName> types)
     {
         foreach (var type in types)
             yield return CreateCaseSection(type);
@@ -57,9 +57,9 @@ internal static class ExcelDispatcherEmitter
                 "throw new NotSupportedException($\"No Excel mapper generated for type {typeof(T).FullName}\");"));
     }
 
-    private static SwitchSectionSyntax CreateCaseSection(INamedTypeSymbol type)
+    private static SwitchSectionSyntax CreateCaseSection(ExcelTypeName type)
     {
-        var fullTypeName = type.ToDisplayString();
+        var fullTypeName = type.FullName;
         var label = CasePatternSwitchLabel(
             DeclarationPattern(ParseTypeName("Type"), SingleVariableDesignation(Identifier("t"))),
             WhenClause(BinaryExpression(
@@ -93,13 +93,13 @@ internal static class ExcelDispatcherEmitter
                 GeneratorHelpers.Parameter("items", "IEnumerable<T>"))
             .WithBody(Block(ParseStatement("ExcelMapper<T>.WriteSheet(wb, sheetName, items);")));
 
-    private static ClassDeclarationSyntax CreateConvenienceClass(INamedTypeSymbol type) =>
+    private static ClassDeclarationSyntax CreateConvenienceClass(ExcelTypeName type) =>
         ClassDeclaration($"{type.Name}_ExcelConvenience")
             .AddModifiers(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword))
             .AddMembers(CreateTypedAddSheetMethod(type), CreateToExcelMethod(type));
 
     // Preferred over the generic overload by overload resolution, and usable from referencing projects.
-    private static MethodDeclarationSyntax CreateTypedAddSheetMethod(INamedTypeSymbol type) =>
+    private static MethodDeclarationSyntax CreateTypedAddSheetMethod(ExcelTypeName type) =>
         MethodDeclaration(PredefinedType(Token(SyntaxKind.VoidKeyword)), "AddSheet")
             .AddModifiers(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword))
             .AddParameterListParameters(
@@ -107,12 +107,12 @@ internal static class ExcelDispatcherEmitter
                     .WithType(ParseTypeName("ExcelWorkbook"))
                     .AddModifiers(Token(SyntaxKind.ThisKeyword)),
                 GeneratorHelpers.Parameter("sheetName", "string"),
-                GeneratorHelpers.Parameter("items", $"IEnumerable<{type.ToDisplayString()}>"))
+                GeneratorHelpers.Parameter("items", $"IEnumerable<{type.FullName}>"))
             .WithBody(Block(ParseStatement($"{type.Name}_ExcelMapper.WriteSheet(wb, sheetName, items);")));
 
-    private static MethodDeclarationSyntax CreateToExcelMethod(INamedTypeSymbol type)
+    private static MethodDeclarationSyntax CreateToExcelMethod(ExcelTypeName type)
     {
-        var fullTypeName = type.ToDisplayString();
+        var fullTypeName = type.FullName;
         return MethodDeclaration(ParseTypeName("ExcelWorkbook"), "ToExcel")
             .AddModifiers(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword))
             .AddParameterListParameters(

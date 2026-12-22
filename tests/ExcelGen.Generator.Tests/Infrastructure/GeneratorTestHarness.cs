@@ -40,6 +40,30 @@ internal static class GeneratorTestHarness
             driverDiagnostics);
     }
 
+    /// <summary>
+    /// Runs the generator, applies an edit, and returns the result of the second, incremental run.
+    /// </summary>
+    public static GeneratorRunResult RunAfterEdit(string[] sources, int editedSource, string newSource)
+    {
+        var parseOptions = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview);
+        var trees = sources.Select(source => CSharpSyntaxTree.ParseText(source, parseOptions)).ToArray();
+        var compilation = CSharpCompilation.Create(
+            "ExcelGen.Generator.Tests.Input",
+            trees,
+            References,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            [new ExcelGenGenerator().AsSourceGenerator()],
+            parseOptions: parseOptions,
+            driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
+
+        driver = driver.RunGenerators(compilation);
+        var edited = compilation.ReplaceSyntaxTree(
+            trees[editedSource],
+            CSharpSyntaxTree.ParseText(newSource, parseOptions));
+        return driver.RunGenerators(edited).GetRunResult().Results.Single();
+    }
+
     private static ImmutableArray<MetadataReference> CreateReferences()
     {
         var assemblyPaths = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES"))!

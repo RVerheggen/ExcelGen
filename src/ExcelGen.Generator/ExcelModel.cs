@@ -1,0 +1,49 @@
+using System.Globalization;
+using System.Linq;
+using Microsoft.CodeAnalysis;
+
+namespace ExcelGen.Generator;
+
+/// <summary>
+/// Everything needed to generate the mapper of one type, without references to Roslyn symbols. Symbols differ
+/// for every compilation, so keeping them would regenerate all code on every edit.
+/// </summary>
+internal sealed record ExcelModel(
+    ExcelTypeName Type,
+    string? FontName,
+    double? FontSize,
+    int? WrapText,
+    (byte R, byte G, byte B)? HeaderColor,
+    bool AutoSizeColumns,
+    EquatableArray<ExcelColumnModel> Columns)
+{
+    public static ExcelModel Create(INamedTypeSymbol type) =>
+        new(
+            ExcelTypeName.Create(type),
+            ExcelTypeMetadata.GetClassArgument(type, "FontName"),
+            double.TryParse(
+                ExcelTypeMetadata.GetClassArgument(type, "FontSize"),
+                NumberStyles.Any,
+                CultureInfo.InvariantCulture,
+                out var fontSize)
+                ? fontSize
+                : null,
+            ExcelTypeMetadata.GetClassEnumArgument(type, "WrapText"),
+            ExcelTypeMetadata.GetHeaderColor(type),
+            bool.TryParse(ExcelTypeMetadata.GetClassArgument(type, "AutoSizeColumns"), out var autoSize) && autoSize,
+            new EquatableArray<ExcelColumnModel>(ExcelColumnOrdering.GetColumns(type).Select(CreateColumn)));
+
+    private static ExcelColumnModel CreateColumn(ExcelColumnInfo column) =>
+        new(
+            column.ExcelIndex,
+            column.Property.Name,
+            ExcelTypeMetadata.GetColumnName(column.Property),
+            ExcelTypeMetadata.IsSupportedType(column.Property.Type),
+            ExcelEnumModel.Create(column.Property.Type),
+            ExcelTypeMetadata.GetColumnFormat(column.Property),
+            ExcelTypeMetadata.GetColumnWidth(column.Property),
+            bool.TryParse(ExcelTypeMetadata.GetColumnArgument(column.Property, "IsHidden"), out var isHidden) ? isHidden : null,
+            ExcelTypeMetadata.GetColumnEnumArgument(column.Property, "HorizontalAlignment"),
+            ExcelTypeMetadata.GetColumnEnumArgument(column.Property, "VerticalAlignment"),
+            ExcelTypeMetadata.GetColumnEnumArgument(column.Property, "WrapText"));
+}

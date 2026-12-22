@@ -1,7 +1,10 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using ExcelGen.Generator.Diagnostics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace ExcelGen.Generator;
 
@@ -11,59 +14,86 @@ public sealed class ExcelGenGenerator : IIncrementalGenerator
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var candidates = context.SyntaxProvider
-            .CreateSyntaxProvider(IsCandidate, GetCandidate)
-            .Where(static symbol => symbol is not null);
+            .ForAttributeWithMetadataName(GeneratorNames.ExcelClassAttribute, IsCandidate, CreateCandidate)
+            .Where(static candidate => candidate is not null)
+            .Select(static (candidate, _) => candidate!);
 
-        context.RegisterSourceOutput(candidates.Collect(), Execute);
+        // Generated names only contain the simple type name, so equal names would collide.
+        var duplicateNames = candidates
+            .Select(static (candidate, _) => candidate.Type.Name)
+            .Collect()
+            .Select(static (names, _) => new EquatableArray<string>(names
+                .GroupBy(static name => name, StringComparer.Ordinal)
+                .Where(static group => group.Skip(1).Any())
+                .Select(static group => group.Key)));
+
+        // Models are separated from locations and diagnostics, which change whenever text moves in a file.
+        var models = candidates
+            .Select(static (candidate, _) => candidate.Model)
+            .Combine(duplicateNames)
+            .Where(static pair => pair.Left != null && !pair.Right.Contains(pair.Left.Type.Name, StringComparer.Ordinal))
+            .Select(static (pair, _) => pair.Left!);
+
+        var dispatcherTypes = models
+            .Select(static (model, _) => model.Type)
+            .Collect()
+            .Select(static (types, _) => new EquatableArray<ExcelTypeName>(types));
+
+        context.RegisterSourceOutput(models, static (output, model) =>
+            output.AddSource($"{model.Type.Name}_ExcelMapper.g.cs", ExcelMapperEmitter.Emit(model)));
+
+        context.RegisterSourceOutput(dispatcherTypes, static (output, types) =>
+        {
+            if (types.Count > 0)
+                output.AddSource("ExcelGen_Dispatcher.g.cs", ExcelDispatcherEmitter.Emit(types));
+        });
+
+        RegisterDiagnostics(context, candidates, duplicateNames);
     }
 
-    private static bool IsCandidate(SyntaxNode node, System.Threading.CancellationToken cancellationToken) =>
-        node is TypeDeclarationSyntax { AttributeLists.Count: > 0 } &&
-        (node.IsKind(SyntaxKind.ClassDeclaration) || node.IsKind(SyntaxKind.RecordDeclaration));
-
-    private static INamedTypeSymbol? GetCandidate(
-        GeneratorSyntaxContext context,
-        System.Threading.CancellationToken cancellationToken)
+    private static void RegisterDiagnostics(
+        IncrementalGeneratorInitializationContext context,
+        IncrementalValuesProvider<ExcelCandidate> candidates,
+        IncrementalValueProvider<EquatableArray<string>> duplicateNames)
     {
-        if (context.SemanticModel.GetDeclaredSymbol(context.Node, cancellationToken) is not INamedTypeSymbol symbol)
+        context.RegisterSourceOutput(
+            candidates.SelectMany(static (candidate, _) => candidate.Diagnostics),
+            static (output, diagnostic) => output.ReportDiagnostic(diagnostic.ToDiagnostic()));
+
+        var duplicates = candidates
+            .Select(static (candidate, _) => (candidate.Type, candidate.Location))
+            .Combine(duplicateNames)
+            .Where(static pair => pair.Right.Contains(pair.Left.Type.Name, StringComparer.Ordinal));
+
+        context.RegisterSourceOutput(duplicates, static (output, pair) => output.ReportDiagnostic(Diagnostic.Create(
+            ExcelGenDiagnostics.DuplicateGeneratedTypeName,
+            pair.Left.Location,
+            pair.Left.Type.FullName,
+            pair.Left.Type.Name)));
+    }
+
+    private static bool IsCandidate(SyntaxNode node, CancellationToken cancellationToken) =>
+        node.IsKind(SyntaxKind.ClassDeclaration) || node.IsKind(SyntaxKind.RecordDeclaration);
+
+    private static ExcelCandidate? CreateCandidate(
+        GeneratorAttributeSyntaxContext context,
+        CancellationToken cancellationToken)
+    {
+        // Repeating the attribute on several parts of a partial class is a compiler error; analyze the type once.
+        var type = (INamedTypeSymbol)context.TargetSymbol;
+        var attribute = type.GetAttributes().First(ExcelTypeMetadata.IsExcelClassAttribute);
+        if (!Equals(attribute.ApplicationSyntaxReference?.GetSyntax(cancellationToken),
+                context.Attributes[0].ApplicationSyntaxReference?.GetSyntax(cancellationToken)))
             return null;
 
-        return symbol.GetAttributes().Any(ExcelTypeMetadata.IsExcelClassAttribute) ? symbol : null;
-    }
+        var diagnostics = new List<DiagnosticInfo>();
+        var isValid = ExcelGenValidator.Validate(type, diagnostics);
+        cancellationToken.ThrowIfCancellationRequested();
 
-    private static void Execute(
-        SourceProductionContext context,
-        System.Collections.Immutable.ImmutableArray<INamedTypeSymbol?> symbols)
-    {
-        var types = Enumerable
-            .Distinct<INamedTypeSymbol>(symbols.OfType<INamedTypeSymbol>(), SymbolEqualityComparer.Default)
-            .ToArray();
-        if (types.Length == 0)
-            return;
-
-        var duplicateNames = types
-            .GroupBy(ExcelTypeMetadata.GetHintName, System.StringComparer.Ordinal)
-            .Where(static group => group.Skip(1).Any())
-            .Select(static group => group.Key)
-            .ToHashSet(System.StringComparer.Ordinal);
-        var validTypes = new System.Collections.Generic.List<INamedTypeSymbol>();
-
-        foreach (var type in types)
-        {
-            var isValid = ExcelGenValidator.Validate(
-                type,
-                context,
-                !duplicateNames.Contains(ExcelTypeMetadata.GetHintName(type)));
-            if (!isValid)
-                continue;
-
-            context.AddSource(
-                $"{ExcelTypeMetadata.GetHintName(type)}_ExcelMapper.g.cs",
-                ExcelMapperEmitter.Emit(type));
-            validTypes.Add(type);
-        }
-
-        if (validTypes.Count > 0)
-            context.AddSource("ExcelGen_Dispatcher.g.cs", ExcelDispatcherEmitter.Emit(validTypes.ToArray()));
+        return new ExcelCandidate(
+            ExcelTypeName.Create(type),
+            type.Locations.FirstOrDefault(),
+            isValid ? ExcelModel.Create(type) : null,
+            new EquatableArray<DiagnosticInfo>(diagnostics));
     }
 }
