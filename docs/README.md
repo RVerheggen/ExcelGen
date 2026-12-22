@@ -107,4 +107,4 @@ See [Diagnostics](Diagnostics.md) for the rule IDs, severities, and generation b
 
 ## License
 
-MIT. A root `LICENSE` file still needs to be added before publishing the library.
+[MIT](../LICENSE)
