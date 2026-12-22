@@ -2,7 +2,6 @@
 
 /// <summary>
 /// Horizontal alignment options for Excel cells.
-/// Maps 1:1 to ClosedXML's XLAlignmentHorizontalValues.
 /// </summary>
 public enum ExcelHorizontalAlignment
 {

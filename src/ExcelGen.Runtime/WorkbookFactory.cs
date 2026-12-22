@@ -1,29 +1,14 @@
-﻿using ClosedXML.Excel;
 using ExcelGen.Abstractions;
+using ExcelGen.Runtime.Writing;
 
 namespace ExcelGen.Runtime;
 
 public static class WorkbookFactory
 {
-    public static ExcelWorkbook Create()
-    {
-        // create real ClosedXML workbook internally and wrap it
-        var wb = new XLWorkbook();
-        return new ExcelWorkbook(wb);
-    }
+    /// <summary>
+    /// Creates an empty workbook. Add at least one sheet before saving it.
+    /// </summary>
+    public static ExcelWorkbook Create() => new(new WorkbookPackage());
 
-    internal static XLWorkbook Unwrap(ExcelWorkbook workbook)
-    {
-        return (XLWorkbook)workbook.InnerWorkbook;
-    }
-
-    internal static ExcelWorksheet WrapWorksheet(IXLWorksheet ws)
-    {
-        return new ExcelWorksheet(ws);
-    }
-
-    internal static IXLWorksheet UnwrapWorksheet(ExcelWorksheet worksheet)
-    {
-        return (IXLWorksheet)worksheet.InnerWorksheet;
-    }
+    internal static WorkbookPackage Unwrap(ExcelWorkbook workbook) => (WorkbookPackage)workbook.InnerWorkbook;
 }

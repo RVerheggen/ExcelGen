@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using ClosedXML.Excel;
 using ExcelGen.Abstractions;
 using ExcelGen.Generator;
 using ExcelGen.Runtime;
@@ -49,7 +48,7 @@ internal static class GeneratorTestHarness
         return assemblyPaths
             .Append(typeof(ExcelClassAttribute).Assembly.Location)
             .Append(typeof(ExcelWorkbook).Assembly.Location)
-            .Append(typeof(XLWorkbook).Assembly.Location)
+            .Append(typeof(WorkbookFactory).Assembly.Location)
             .Append(typeof(ExcelGenGenerator).Assembly.Location)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(static path => (MetadataReference)MetadataReference.CreateFromFile(path))

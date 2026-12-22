@@ -1,0 +1,27 @@
+using ClosedXML.Excel;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Validation;
+using ExcelGen.Abstractions;
+using ExcelGen.Runtime;
+
+namespace ExcelGen.Generator.Tests;
+
+internal static class ExcelFile
+{
+    /// <summary>
+    /// Validates the saved file against the Open XML schema, then opens it with an independent reader.
+    /// </summary>
+    public static XLWorkbook Open(ExcelWorkbook workbook)
+    {
+        var bytes = workbook.ToByteArray();
+        using (var document = SpreadsheetDocument.Open(new MemoryStream(bytes), isEditable: false))
+        {
+            var errors = new OpenXmlValidator()
+                .Validate(document, TestContext.Current.CancellationToken)
+                .Select(static error => $"{error.Path?.XPath}: {error.Description}");
+            Assert.Empty(errors);
+        }
+
+        return new XLWorkbook(new MemoryStream(bytes));
+    }
+}

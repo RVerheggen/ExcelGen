@@ -1,11 +1,13 @@
-﻿using System;
-using ClosedXML.Excel;
+using System;
+using System.Globalization;
 using ExcelGen.Abstractions;
+using ExcelGen.Runtime.Writing;
 
 namespace ExcelGen.Runtime;
 
 /// <summary>
-/// Helpers used by generated code. These hide ClosedXML from consumers and generated code.
+/// Helpers used by generated code. Worksheet and column settings must be made before the first cell is
+/// written, and cells must be written from left to right and top to bottom.
 /// </summary>
 public static partial class ExcelGenRuntime
 {
@@ -14,24 +16,107 @@ public static partial class ExcelGenRuntime
         if (workbook == null) throw new ArgumentNullException(nameof(workbook));
         if (string.IsNullOrEmpty(name)) throw new ArgumentException("Sheet name required", nameof(name));
 
-        var wb = WorkbookFactory.Unwrap(workbook);
-        var ws = wb.Worksheets.Add(name);
-        return WorkbookFactory.WrapWorksheet(ws);
+        return new ExcelWorksheet(WorkbookFactory.Unwrap(workbook).AddSheet(name));
     }
 
+    public static void SetHeaderCell(ExcelWorksheet worksheet, int row, int col, string text) =>
+        Unwrap(worksheet).WriteHeader(row, col, text);
+
+    public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, string? value)
+    {
+        if (value != null)
+            Unwrap(worksheet).WriteText(row, col, value);
+    }
+
+    public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, bool value) =>
+        Unwrap(worksheet).WriteBoolean(row, col, value);
+
+    public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, bool? value)
+    {
+        if (value.HasValue)
+            SetCellValue(worksheet, row, col, value.GetValueOrDefault());
+    }
+
+    public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, long value) =>
+        Unwrap(worksheet).WriteNumber(row, col, value, value.ToString(CultureInfo.InvariantCulture));
+
+    public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, long? value)
+    {
+        if (value.HasValue)
+            SetCellValue(worksheet, row, col, value.GetValueOrDefault());
+    }
+
+    public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, float value)
+    {
+        EnsureFinite(value);
+        Unwrap(worksheet).WriteNumber(row, col, value, value.ToString("R", CultureInfo.InvariantCulture));
+    }
+
+    public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, float? value)
+    {
+        if (value.HasValue)
+            SetCellValue(worksheet, row, col, value.GetValueOrDefault());
+    }
+
+    public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, double value)
+    {
+        EnsureFinite(value);
+        Unwrap(worksheet).WriteNumber(row, col, value, value.ToString("R", CultureInfo.InvariantCulture));
+    }
+
+    public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, double? value)
+    {
+        if (value.HasValue)
+            SetCellValue(worksheet, row, col, value.GetValueOrDefault());
+    }
+
+    public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, decimal value) =>
+        Unwrap(worksheet).WriteNumber(row, col, (double)value, value.ToString(CultureInfo.InvariantCulture));
+
+    public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, decimal? value)
+    {
+        if (value.HasValue)
+            SetCellValue(worksheet, row, col, value.GetValueOrDefault());
+    }
+
+    public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, DateTime value) =>
+        Unwrap(worksheet).WriteDate(row, col, value);
+
+    public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, DateTime? value)
+    {
+        if (value.HasValue)
+            SetCellValue(worksheet, row, col, value.GetValueOrDefault());
+    }
+
+    /// <summary>
+    /// Writes enums and property types without a dedicated overload. Unknown types are written as text.
+    /// </summary>
     public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, object? value)
     {
-        var ws = WorkbookFactory.UnwrapWorksheet(worksheet);
-        ws.Cell(row, col).SetValue(XLCellValue.FromObject(value));
+        switch (value)
+        {
+            case null: break;
+            case Enum enumValue: SetCellValue(worksheet, row, col, enumValue.ToString()); break;
+            case string text: SetCellValue(worksheet, row, col, text); break;
+            case bool boolean: SetCellValue(worksheet, row, col, boolean); break;
+            case sbyte or byte or short or ushort or int or uint or long:
+                SetCellValue(worksheet, row, col, Convert.ToInt64(value, CultureInfo.InvariantCulture));
+                break;
+            case ulong number: SetCellValue(worksheet, row, col, (decimal)number); break;
+            case float number: SetCellValue(worksheet, row, col, number); break;
+            case double number: SetCellValue(worksheet, row, col, number); break;
+            case decimal number: SetCellValue(worksheet, row, col, number); break;
+            case DateTime date: SetCellValue(worksheet, row, col, date); break;
+            case TimeSpan time: Unwrap(worksheet).WriteTime(row, col, time); break;
+            default: SetCellValue(worksheet, row, col, Convert.ToString(value, CultureInfo.CurrentCulture)); break;
+        }
     }
 
-    public static void SetHeaderCell(ExcelWorksheet worksheet, int row, int col, string text)
+    private static void EnsureFinite(double value)
     {
-        var ws = WorkbookFactory.UnwrapWorksheet(worksheet);
-        var c = ws.Cell(row, col);
-        c.Value = text;
-        c.Style.Font.Bold = true;
-        // The column's number format is meant for data; one with a text section could alter or hide the header.
-        c.Style.NumberFormat.NumberFormatId = 0;
+        if (double.IsNaN(value) || double.IsInfinity(value))
+            throw new ArgumentException("Excel cannot store NaN or infinity.", nameof(value));
     }
+
+    private static SheetWriter Unwrap(ExcelWorksheet worksheet) => (SheetWriter)worksheet.InnerWorksheet;
 }

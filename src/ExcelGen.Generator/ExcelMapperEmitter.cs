@@ -44,18 +44,17 @@ internal static class ExcelMapperEmitter
             ParseStatement("var ws = ExcelGenRuntime.EnsureWorksheet(wb, sheetName);")
         };
 
-        // Styles are set while the sheet is empty so that new cells inherit them. Setting them afterwards
-        // would update every written cell individually.
+        // The runtime writes cells straight to the file format, so all settings must come before the first cell.
         AddFontStatement(type, statements);
         AddWorksheetWrapStatement(type, statements);
+        AddHeaderColorStatement(type, statements);
+        AddAutoSizeStatement(type, statements);
         statements.Add(ParseStatement("ApplyColumnStyles(ws);"));
+        statements.Add(ParseStatement("ApplyExplicitColumnWidths(ws);"));
+        statements.Add(ParseStatement("ApplyColumnVisibility(ws);"));
         statements.Add(ParseStatement("WriteHeader(ws);"));
         statements.Add(ParseStatement("int row = 2;"));
         statements.Add(ParseStatement("foreach (var it in items) { WriteRow(ws, row++, it); }"));
-        AddHeaderColorStatement(type, statements);
-        AddAutoSizeStatement(type, statements);
-        statements.Add(ParseStatement("ApplyExplicitColumnWidths(ws);"));
-        statements.Add(ParseStatement("ApplyColumnVisibility(ws);"));
 
         return MethodDeclaration(PredefinedType(Token(SyntaxKind.VoidKeyword)), "WriteSheet")
             .AddModifiers(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword))
@@ -108,7 +107,7 @@ internal static class ExcelMapperEmitter
     private static void AddAutoSizeStatement(INamedTypeSymbol type, ICollection<StatementSyntax> statements)
     {
         if (bool.TryParse(ExcelTypeMetadata.GetClassArgument(type, "AutoSizeColumns"), out var enabled) && enabled)
-            statements.Add(ParseStatement("ExcelGenRuntime.AdjustColumnsToContents(ws);"));
+            statements.Add(ParseStatement("ExcelGenRuntime.EnableColumnAutoSize(ws);"));
     }
 
     private static MethodDeclarationSyntax CreateWriteHeaderMethod(INamedTypeSymbol type)
@@ -132,8 +131,10 @@ internal static class ExcelMapperEmitter
         var statements = new List<StatementSyntax>();
         foreach (var column in ExcelColumnOrdering.GetColumns(type))
         {
+            // Unsupported types could otherwise convert implicitly to an unintended overload, such as char to long.
+            var cast = ExcelTypeMetadata.IsSupportedType(column.Property.Type) ? "" : "(object?)";
             statements.Add(ParseStatement(
-                $"ExcelGenRuntime.SetCellValue(ws, rowIndex, {column.ExcelIndex}, item.{column.Property.Name});"));
+                $"ExcelGenRuntime.SetCellValue(ws, rowIndex, {column.ExcelIndex}, {cast}item.{column.Property.Name});"));
         }
 
         return GeneratorHelpers.VoidMethod(

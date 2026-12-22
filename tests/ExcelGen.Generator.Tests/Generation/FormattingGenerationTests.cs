@@ -44,12 +44,12 @@ public class FormattingGenerationTests
         AssertExecutionOrder(
             source,
             "SetWorksheetWrapText(ws, WrapText.Wrap)",
+            "EnableColumnAutoSize(ws)",
             "ApplyColumnStyles(ws)",
-            "WriteHeader(ws)",
-            "WriteRow(ws, row++, it)",
-            "AdjustColumnsToContents(ws)",
             "ApplyExplicitColumnWidths(ws)",
-            "ApplyColumnVisibility(ws)");
+            "ApplyColumnVisibility(ws)",
+            "WriteHeader(ws)",
+            "WriteRow(ws, row++, it)");
     }
 
     [Theory]

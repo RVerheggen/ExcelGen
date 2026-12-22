@@ -19,7 +19,8 @@ By annotating your model classes with attributes, ExcelGen generates optimized E
 - Worksheet font, header color, wrapping, and automatic column sizing
 - Column visibility, alignment, and worksheet/column wrap-text overrides
 - Compile-time diagnostics for invalid configurations
-- No runtime dependency on Roslyn
+- Writes .xlsx files directly, without other packages at runtime
+- Low memory use: rows are written to the file format immediately instead of being kept as objects
 
 ---
 
@@ -53,6 +54,10 @@ public class Person
     public decimal Salary { get; set; }
 }
 var workbook = people.ToExcel();
+
+workbook.SaveAs("people.xlsx");  // to a file
+workbook.SaveTo(stream);         // to any writable stream
+var bytes = workbook.ToByteArray();
 ```
 
 ---

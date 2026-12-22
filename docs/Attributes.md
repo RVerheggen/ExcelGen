@@ -19,7 +19,7 @@ public class ReportRow
 
 Property | Status | Description
 ---------|--------|------------
-AutoSizeColumns | Supported | Automatically size columns to contents
+AutoSizeColumns | Supported | Automatically size columns to their widest header or value
 FontName | Supported | Set the worksheet font name when explicitly configured
 FontSize | Supported | Set a positive worksheet font size when explicitly configured
 HeaderBackgroundColor | Supported | Set the header background using `#RRGGBB`
@@ -72,7 +72,11 @@ Columns declared on base classes are included, also when the base class lives in
 
 Class-level `WrapText` is the worksheet default and applies to headers, data, and cells added later. Column-level wrapping and alignment apply to the entire generated column, including its header and future cells. Number formats apply to the whole column except its header. `WrapText.Inherit` leaves the worksheet setting unchanged, while an explicit `WrapText.None` or `WrapText.Wrap` overrides it for that column.
 
-Worksheet and column formatting is applied before any rows are written, so new cells inherit it. Explicit widths are applied after automatic sizing, and visibility is applied last. This ensures that a configured width wins over `AutoSizeColumns` and that hidden columns retain their final layout.
+An explicit `Width` always wins over `AutoSizeColumns`, and hidden columns keep their width for when they are shown again.
+
+### Automatic sizing
+
+Widths are estimated from built-in character widths, because the exact rendering depends on the font, size and display scaling of the computer that opens the file. The estimate leans towards slightly too wide, since Excel shows `####` for numbers that do not fit. Calibri, Aptos, Arial, Cambria, Consolas, Courier New, Georgia, Segoe UI, Tahoma, Times New Roman, Trebuchet MS and Verdana are tuned; other fonts use an average. Set `Width` when a column needs an exact size.
 
 ---
 

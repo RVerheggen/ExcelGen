@@ -1,36 +1,41 @@
-﻿using System;
+using System;
 using System.IO;
 using ExcelGen.Abstractions;
 
 namespace ExcelGen.Runtime;
 
-/// <summary>
-/// Helpers used by generated code. These hide ClosedXML from consumers and generated code.
-/// </summary>
 public static partial class ExcelGenRuntime
 {
     extension(ExcelWorkbook workbook)
     {
+        /// <summary>
+        /// Saves the workbook as an .xlsx file, replacing any existing file.
+        /// </summary>
         public void SaveAs(string path)
         {
-            var wb = WorkbookFactory.Unwrap(workbook);
-            wb.SaveAs(path);
+            using var stream = File.Create(path);
+            workbook.SaveTo(stream);
         }
 
+        /// <summary>
+        /// Returns the workbook as the bytes of an .xlsx file.
+        /// </summary>
         public byte[] ToByteArray()
         {
-            using var ms = new MemoryStream();
-            workbook.SaveTo(ms);
-            return ms.ToArray();
+            using var stream = new MemoryStream();
+            workbook.SaveTo(stream);
+            return stream.ToArray();
         }
 
-        private void SaveTo(Stream stream)
+        /// <summary>
+        /// Writes the workbook to a stream as an .xlsx file. The stream does not need to be seekable and stays open.
+        /// </summary>
+        public void SaveTo(Stream stream)
         {
             if (stream is null)
                 throw new ArgumentNullException(nameof(stream));
 
-            var wb = WorkbookFactory.Unwrap(workbook);
-            wb.SaveAs(stream);
+            WorkbookFactory.Unwrap(workbook).Save(stream);
         }
     }
 }

@@ -101,8 +101,26 @@ public class GenerationTests
         var source = result.GeneratedSource("Person_ExcelMapper.g.cs");
         Assert.Contains("SetDefaultFont(ws, @\"Arial\", 12)", source, StringComparison.Ordinal);
         Assert.Contains("SetHeaderBackgroundColor(ws, 10, 20, 30, 1)", source, StringComparison.Ordinal);
-        Assert.Contains("AdjustColumnsToContents(ws)", source, StringComparison.Ordinal);
+        Assert.Contains("EnableColumnAutoSize(ws)", source, StringComparison.Ordinal);
         Assert.Contains("SetColumnWidth(ws, 1, 25.5", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Unsupported_types_are_written_through_the_object_overload()
+    {
+        var result = GeneratorTestHarness.Run("""
+            using ExcelGen.Abstractions;
+            namespace Demo;
+            [ExcelClass] public class Person
+            {
+                [ExcelColumn] public char Initial { get; set; }
+                [ExcelColumn] public ulong Total { get; set; }
+            }
+            """);
+
+        result.Compiles();
+        var source = result.GeneratedSource("Person_ExcelMapper.g.cs").Replace(" ", "", StringComparison.Ordinal);
+        Assert.Contains("SetCellValue(ws,rowIndex,1,(object?)item.Initial)", source, StringComparison.Ordinal);
     }
 
     [Fact]

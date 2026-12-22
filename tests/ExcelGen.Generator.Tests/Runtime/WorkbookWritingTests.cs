@@ -1,0 +1,306 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using ClosedXML.Excel;
+using ExcelGen.Abstractions;
+using ExcelGen.Runtime;
+
+namespace ExcelGen.Generator.Tests;
+
+public class WorkbookWritingTests
+{
+    [Theory]
+    [InlineData("")]
+    [InlineData(" spaces ")]
+    [InlineData("a\nb\tc")]
+    [InlineData("<&>\"'")]
+    [InlineData("'quoted")]
+    [InlineData("=1+1")]
+    [InlineData("control \u0001 and \uFFFF")]
+    [InlineData("_x0041_ stays literal")]
+    [InlineData("_x00")]
+    [InlineData("\u00E9moji \uD83D\uDE00 \u6F22\u5B57")]
+    public void Text_round_trips(string text)
+    {
+        Assert.Equal(text, WriteAndReadText(text));
+    }
+
+    [Fact]
+    public void Windows_line_breaks_are_stored_as_line_feeds()
+    {
+        Assert.Equal("a\nb\nc", WriteAndReadText("a\r\nb\rc"));
+    }
+
+    // Decodes the text like Excel does; ClosedXML does not decode _xHHHH_ in inline strings and changes line breaks.
+    private static string WriteAndReadText(string text)
+    {
+        var workbook = WorkbookFactory.Create();
+        ExcelGenRuntime.SetCellValue(ExcelGenRuntime.EnsureWorksheet(workbook, "Data"), 1, 1, text);
+        using var file = ExcelFile.Open(workbook);
+        Assert.Equal(XLDataType.Text, file.Worksheet(1).Cell(1, 1).DataType);
+
+        var sheet = XDocument.Parse(ReadEntry(workbook, "xl/worksheets/sheet1.xml"));
+        return Regex.Replace(
+            sheet.Descendants().Single(static element => element.Name.LocalName == "t").Value,
+            "_x([0-9A-Fa-f]{4})_",
+            static match => ((char)Convert.ToInt32(match.Groups[1].Value, 16)).ToString(),
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public void Numbers_booleans_and_enums_use_native_cell_types_in_any_culture()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("nl-NL");
+        try
+        {
+            using var file = Write(worksheet =>
+            {
+                ExcelGenRuntime.SetCellValue(worksheet, 1, 1, 42);
+                ExcelGenRuntime.SetCellValue(worksheet, 1, 2, -1234.5m);
+                ExcelGenRuntime.SetCellValue(worksheet, 1, 3, 0.1f);
+                ExcelGenRuntime.SetCellValue(worksheet, 1, 4, 1.5e300);
+                ExcelGenRuntime.SetCellValue(worksheet, 1, 5, true);
+                ExcelGenRuntime.SetCellValue(worksheet, 1, 6, DayOfWeek.Friday);
+                ExcelGenRuntime.SetCellValue(worksheet, 1, 7, (byte?)7);
+                ExcelGenRuntime.SetCellValue(worksheet, 1, 8, (object)'A');
+                ExcelGenRuntime.SetCellValue(worksheet, 1, 9, (object)5UL);
+            });
+            var row = file.Worksheet(1).Row(1);
+
+            Assert.Equal(42, row.Cell(1).GetDouble());
+            Assert.Equal(-1234.5, row.Cell(2).GetDouble());
+            Assert.Equal(0.1, row.Cell(3).GetDouble());
+            Assert.Equal(1.5e300, row.Cell(4).GetDouble());
+            Assert.True(row.Cell(5).GetBoolean());
+            Assert.Equal("Friday", row.Cell(6).GetString());
+            Assert.Equal(7, row.Cell(7).GetDouble());
+            Assert.Equal("A", row.Cell(8).GetString());
+            Assert.Equal(5, row.Cell(9).GetDouble());
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
+    }
+
+    [Theory]
+    [InlineData("1900-01-15", 15, 14)]
+    [InlineData("1900-02-28", 59, 14)]
+    [InlineData("1900-03-01", 61, 14)]
+    [InlineData("2020-01-02", 43832, 14)]
+    [InlineData("2020-01-02T12:00:00", 43832.5, 22)]
+    public void Dates_use_excel_serial_numbers_and_a_default_format(string date, double serial, int format)
+    {
+        var workbook = WorkbookFactory.Create();
+        var worksheet = ExcelGenRuntime.EnsureWorksheet(workbook, "Data");
+        ExcelGenRuntime.SetCellValue(worksheet, 1, 1, DateTime.Parse(date, CultureInfo.InvariantCulture));
+
+        using var file = ExcelFile.Open(workbook);
+        Assert.Equal(format, file.Worksheet(1).Cell(1, 1).Style.NumberFormat.NumberFormatId);
+        Assert.Contains(
+            $"<v>{serial.ToString(CultureInfo.InvariantCulture)}</v>",
+            ReadEntry(workbook, "xl/worksheets/sheet1.xml"),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Null_values_leave_cells_empty()
+    {
+        using var file = Write(worksheet =>
+        {
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 1, (string?)null);
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 2, (int?)null);
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 3, "after");
+        });
+
+        Assert.True(file.Worksheet(1).Cell(1, 1).IsEmpty());
+        Assert.True(file.Worksheet(1).Cell(1, 2).IsEmpty());
+        Assert.Equal("after", file.Worksheet(1).Cell(1, 3).GetString());
+    }
+
+    [Fact]
+    public void Header_color_covers_order_gaps()
+    {
+        using var file = Write(worksheet =>
+        {
+            ExcelGenRuntime.SetHeaderBackgroundColor(worksheet, 10, 20, 30, 3);
+            ExcelGenRuntime.SetHeaderCell(worksheet, 1, 1, "A");
+            ExcelGenRuntime.SetHeaderCell(worksheet, 1, 3, "C");
+        });
+
+        var expected = XLColor.FromArgb(10, 20, 30);
+        Assert.All(Enumerable.Range(1, 3), column =>
+            Assert.Equal(expected, file.Worksheet(1).Cell(1, column).Style.Fill.BackgroundColor));
+        Assert.NotEqual(expected, file.Worksheet(1).Cell(1, 4).Style.Fill.BackgroundColor);
+    }
+
+    [Fact]
+    public void Auto_size_follows_the_widest_cell_as_displayed()
+    {
+        using var file = Write(worksheet =>
+        {
+            ExcelGenRuntime.EnableColumnAutoSize(worksheet);
+            ExcelGenRuntime.SetColumnNumberFormat(worksheet, 3, "#,##0.00");
+            ExcelGenRuntime.SetColumnNumberFormat(worksheet, 4, "dddd d mmmm yyyy");
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 1, "1234567890");
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 2, 1 / 3d);
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 3, 1234567);
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 4, new DateTime(2020, 9, 2));
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 5, new string('x', 1000));
+            ExcelGenRuntime.SetCellValue(worksheet, 2, 1, "1");
+        });
+        var sheet = file.Worksheet(1);
+
+        Assert.InRange(sheet.Column(1).Width, 10, 11.5);
+        Assert.InRange(sheet.Column(2).Width, 10, 12.5);
+        Assert.InRange(sheet.Column(3).Width, 11, 13);
+        Assert.InRange(sheet.Column(4).Width, 23, 30);
+        Assert.InRange(sheet.Column(5).Width, 250, 255);
+    }
+
+    // Expected widths are what Excel's own AutoFit needs for this number, so narrower would show ####.
+    [Theory]
+    [InlineData("Calibri", 11, 11.4)]
+    [InlineData("Arial", 10, 11.6)]
+    [InlineData("Calibri", 14, 16.0)]
+    [InlineData("Verdana", 11, 16.3)]
+    [InlineData("Consolas", 11, 14.8)]
+    public void Auto_size_leaves_enough_room_for_numbers_in_common_fonts(string font, double size, double needed)
+    {
+        using var file = Write(worksheet =>
+        {
+            ExcelGenRuntime.SetDefaultFont(worksheet, font, size);
+            ExcelGenRuntime.EnableColumnAutoSize(worksheet);
+            ExcelGenRuntime.SetColumnNumberFormat(worksheet, 1, "#,##0.00");
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 1, -1234567.891m);
+        });
+
+        Assert.InRange(file.Worksheet(1).Column(1).Width, needed, needed * 1.15);
+    }
+
+    [Fact]
+    public void Columns_beyond_z_and_many_rows_are_addressed_correctly()
+    {
+        using var file = Write(worksheet =>
+        {
+            for (var row = 1; row <= 3000; row++)
+            {
+                ExcelGenRuntime.SetCellValue(worksheet, row, 1, row);
+                ExcelGenRuntime.SetCellValue(worksheet, row, 703, $"Row {row}");
+            }
+        });
+
+        Assert.Equal(3000, file.Worksheet(1).Cell("A3000").GetDouble());
+        Assert.Equal("Row 3000", file.Worksheet(1).Cell("AAA3000").GetString());
+    }
+
+    [Fact]
+    public void Workbook_can_be_saved_again_after_adding_a_sheet()
+    {
+        var workbook = WorkbookFactory.Create();
+        ExcelGenRuntime.SetCellValue(ExcelGenRuntime.EnsureWorksheet(workbook, "First"), 1, 1, "1");
+        using var before = ExcelFile.Open(workbook);
+        var second = ExcelGenRuntime.EnsureWorksheet(workbook, "A&B <x>");
+        ExcelGenRuntime.SetDefaultFont(second, "Arial", 14);
+        ExcelGenRuntime.SetCellValue(second, 1, 1, "2");
+        using var after = ExcelFile.Open(workbook);
+
+        Assert.Single(before.Worksheets);
+        Assert.Equal("1", after.Worksheet("First").Cell(1, 1).GetString());
+        Assert.Equal("2", after.Worksheet("A&B <x>").Cell(1, 1).GetString());
+        Assert.Equal("Arial", after.Worksheet("A&B <x>").Cell(1, 1).Style.Font.FontName);
+    }
+
+    [Fact]
+    public void Saves_to_a_non_seekable_stream_and_leaves_it_open()
+    {
+        var workbook = WorkbookFactory.Create();
+        ExcelGenRuntime.SetCellValue(ExcelGenRuntime.EnsureWorksheet(workbook, "Data"), 1, 1, "x");
+        using var inner = new MemoryStream();
+        using var stream = new WriteOnlyStream(inner);
+
+        workbook.SaveTo(stream);
+        Assert.True(stream.CanWrite);
+        using var file = new XLWorkbook(new MemoryStream(inner.ToArray()));
+        Assert.Equal("x", file.Worksheet(1).Cell(1, 1).GetString());
+    }
+
+    [Theory]
+    [InlineData("a/b")]
+    [InlineData("'a")]
+    [InlineData(" ")]
+    [InlineData("12345678901234567890123456789012")]
+    [InlineData("DATA")]
+    public void Rejects_invalid_or_duplicate_sheet_names(string name)
+    {
+        var workbook = WorkbookFactory.Create();
+        ExcelGenRuntime.EnsureWorksheet(workbook, "Data");
+
+        Assert.Throws<ArgumentException>(() => ExcelGenRuntime.EnsureWorksheet(workbook, name));
+    }
+
+    [Fact]
+    public void Rejects_content_excel_cannot_store()
+    {
+        var workbook = WorkbookFactory.Create();
+        Assert.Throws<InvalidOperationException>(() => workbook.ToByteArray());
+
+        var worksheet = ExcelGenRuntime.EnsureWorksheet(workbook, "Data");
+        Assert.Throws<ArgumentException>(() => ExcelGenRuntime.SetCellValue(worksheet, 1, 1, double.NaN));
+        Assert.Throws<ArgumentException>(() => ExcelGenRuntime.SetCellValue(worksheet, 1, 1, new string('x', 32768)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ExcelGenRuntime.SetCellValue(worksheet, 1, 16385, "x"));
+        Assert.Throws<InvalidOperationException>(() => ExcelGenRuntime.SetCellValue(worksheet, 1048577, 1, "x"));
+    }
+
+    [Fact]
+    public void Rejects_out_of_order_use()
+    {
+        var workbook = WorkbookFactory.Create();
+        var worksheet = ExcelGenRuntime.EnsureWorksheet(workbook, "Data");
+        ExcelGenRuntime.SetCellValue(worksheet, 2, 2, "x");
+
+        Assert.Throws<InvalidOperationException>(() => ExcelGenRuntime.SetCellValue(worksheet, 1, 1, "x"));
+        Assert.Throws<InvalidOperationException>(() => ExcelGenRuntime.SetCellValue(worksheet, 2, 2, "x"));
+        Assert.Throws<InvalidOperationException>(() => ExcelGenRuntime.SetColumnWidth(worksheet, 1, 10));
+        workbook.ToByteArray();
+        Assert.Throws<InvalidOperationException>(() => ExcelGenRuntime.SetCellValue(worksheet, 3, 1, "x"));
+    }
+
+    private static XLWorkbook Write(Action<ExcelWorksheet> write)
+    {
+        var workbook = WorkbookFactory.Create();
+        write(ExcelGenRuntime.EnsureWorksheet(workbook, "Data"));
+        return ExcelFile.Open(workbook);
+    }
+
+    private static string ReadEntry(ExcelWorkbook workbook, string name)
+    {
+        using var archive = new System.IO.Compression.ZipArchive(new MemoryStream(workbook.ToByteArray()));
+        using var reader = new StreamReader(archive.GetEntry(name)!.Open());
+        return reader.ReadToEnd();
+    }
+
+    private sealed class WriteOnlyStream(Stream inner) : Stream
+    {
+        private bool _isDisposed;
+
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => !_isDisposed;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() => inner.Flush();
+        public override void Write(byte[] buffer, int offset, int count) => inner.Write(buffer, offset, count);
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            _isDisposed = true;
+            base.Dispose(disposing);
+        }
+    }
+}

@@ -1,35 +1,21 @@
-﻿using System;
-using ClosedXML.Excel;
+using System;
 using ExcelGen.Abstractions;
 
 namespace ExcelGen.Runtime;
 
-/// <summary>
-/// Helpers used by generated code. These hide ClosedXML from consumers and generated code.
-/// </summary>
 public static partial class ExcelGenRuntime
 {
     /// <summary>
     /// Set whether an Excel column is hidden.
     /// </summary>
-    public static void SetColumnHidden(ExcelWorksheet worksheet, int col, bool isHidden)
-    {
-        var ws = WorkbookFactory.UnwrapWorksheet(worksheet);
-        var column = ws.Column(col);
-        if (isHidden)
-            column.Hide();
-        else
-            column.Unhide();
-    }
+    public static void SetColumnHidden(ExcelWorksheet worksheet, int col, bool isHidden) =>
+        Unwrap(worksheet).ConfigureColumn(col).IsHidden = isHidden;
 
     /// <summary>
-    /// Set the number format for every cell in an Excel column.
+    /// Set the number format for every data cell in an Excel column. The header keeps its own format.
     /// </summary>
-    public static void SetColumnNumberFormat(ExcelWorksheet worksheet, int col, string format)
-    {
-        var ws = WorkbookFactory.UnwrapWorksheet(worksheet);
-        ws.Column(col).Style.NumberFormat.Format = format;
-    }
+    public static void SetColumnNumberFormat(ExcelWorksheet worksheet, int col, string format) =>
+        Unwrap(worksheet).ConfigureColumn(col).Format = string.IsNullOrWhiteSpace(format) ? null : format;
 
     /// <summary>
     /// Set horizontal alignment for every cell in an Excel column.
@@ -39,19 +25,10 @@ public static partial class ExcelGenRuntime
         int col,
         ExcelHorizontalAlignment alignment)
     {
-        var ws = WorkbookFactory.UnwrapWorksheet(worksheet);
-        ws.Column(col).Style.Alignment.Horizontal = alignment switch
-        {
-            ExcelHorizontalAlignment.General => XLAlignmentHorizontalValues.General,
-            ExcelHorizontalAlignment.Left => XLAlignmentHorizontalValues.Left,
-            ExcelHorizontalAlignment.Center => XLAlignmentHorizontalValues.Center,
-            ExcelHorizontalAlignment.Right => XLAlignmentHorizontalValues.Right,
-            ExcelHorizontalAlignment.Fill => XLAlignmentHorizontalValues.Fill,
-            ExcelHorizontalAlignment.Justify => XLAlignmentHorizontalValues.Justify,
-            ExcelHorizontalAlignment.CenterContinuous => XLAlignmentHorizontalValues.CenterContinuous,
-            ExcelHorizontalAlignment.Distributed => XLAlignmentHorizontalValues.Distributed,
-            _ => throw new ArgumentOutOfRangeException(nameof(alignment), alignment, "Unsupported horizontal alignment")
-        };
+        if (alignment is < ExcelHorizontalAlignment.General or > ExcelHorizontalAlignment.Distributed)
+            throw new ArgumentOutOfRangeException(nameof(alignment), alignment, "Unsupported horizontal alignment");
+
+        Unwrap(worksheet).ConfigureColumn(col).Horizontal = alignment;
     }
 
     /// <summary>
@@ -62,50 +39,32 @@ public static partial class ExcelGenRuntime
         int col,
         ExcelVerticalAlignment alignment)
     {
-        var ws = WorkbookFactory.UnwrapWorksheet(worksheet);
-        ws.Column(col).Style.Alignment.Vertical = alignment switch
-        {
-            ExcelVerticalAlignment.Top => XLAlignmentVerticalValues.Top,
-            ExcelVerticalAlignment.Center => XLAlignmentVerticalValues.Center,
-            ExcelVerticalAlignment.Bottom => XLAlignmentVerticalValues.Bottom,
-            ExcelVerticalAlignment.Justify => XLAlignmentVerticalValues.Justify,
-            ExcelVerticalAlignment.Distributed => XLAlignmentVerticalValues.Distributed,
-            _ => throw new ArgumentOutOfRangeException(nameof(alignment), alignment, "Unsupported vertical alignment")
-        };
+        if (alignment is < ExcelVerticalAlignment.Top or > ExcelVerticalAlignment.Distributed)
+            throw new ArgumentOutOfRangeException(nameof(alignment), alignment, "Unsupported vertical alignment");
+
+        Unwrap(worksheet).ConfigureColumn(col).Vertical = alignment;
     }
 
     /// <summary>
     /// Set wrap-text behavior for every cell in an Excel column.
     /// </summary>
-    public static void SetColumnWrapText(ExcelWorksheet worksheet, int col, WrapText wrapText)
-    {
-        if (wrapText == WrapText.Inherit)
-            return;
-
-        var ws = WorkbookFactory.UnwrapWorksheet(worksheet);
-        ws.Column(col).Style.Alignment.WrapText = wrapText switch
+    public static void SetColumnWrapText(ExcelWorksheet worksheet, int col, WrapText wrapText) =>
+        Unwrap(worksheet).ConfigureColumn(col).Wrap = wrapText switch
         {
+            WrapText.Inherit => null,
             WrapText.None => false,
             WrapText.Wrap => true,
             _ => throw new ArgumentOutOfRangeException(nameof(wrapText), wrapText, "Unsupported column wrap-text value")
         };
-    }
 
     /// <summary>
-    /// Set column width by Excel character units.
+    /// Set column width by Excel character units. Takes precedence over automatic sizing.
     /// </summary>
-    public static void SetColumnWidth(ExcelWorksheet worksheet, int col, double widthInCharUnits)
-    {
-        var ws = WorkbookFactory.UnwrapWorksheet(worksheet);
-        ws.Column(col).Width = widthInCharUnits;
-    }
-    
+    public static void SetColumnWidth(ExcelWorksheet worksheet, int col, double widthInCharUnits) =>
+        Unwrap(worksheet).ConfigureColumn(col).Width = widthInCharUnits;
+
     /// <summary>
-    /// Adjust all columns to contents.
+    /// Size columns without an explicit width to fit the cells written to them.
     /// </summary>
-    public static void AdjustColumnsToContents(ExcelWorksheet worksheet)
-    {
-        var ws = WorkbookFactory.UnwrapWorksheet(worksheet);
-        ws.Columns().AdjustToContents();
-    }
+    public static void EnableColumnAutoSize(ExcelWorksheet worksheet) => Unwrap(worksheet).EnableAutoSize();
 }

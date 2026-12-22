@@ -2,7 +2,6 @@
 
 /// <summary>
 /// Vertical alignment options for Excel cells.
-/// Maps 1:1 to ClosedXML's XLAlignmentVerticalValues.
 /// </summary>
 public enum ExcelVerticalAlignment
 {
