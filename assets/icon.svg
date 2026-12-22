@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>ExcelGen</title>
+  <rect width="128" height="128" rx="26" fill="#0F766E"/>
+  <path d="M38 26H22V102H38M90 26H106V102H90" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="40" y="38" width="48" height="14" rx="3" fill="#FBBF24"/>
+  <g fill="#fff">
+    <rect x="40" y="57" width="21" height="14" rx="3"/>
+    <rect x="67" y="57" width="21" height="14" rx="3"/>
+    <rect x="40" y="76" width="21" height="14" rx="3"/>
+    <rect x="67" y="76" width="21" height="14" rx="3"/>
+  </g>
+</svg>

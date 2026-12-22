@@ -20,6 +20,7 @@
         <PackageTags>excel;xlsx;export;source-generator;aot</PackageTags>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <PackageReadmeFile>README.md</PackageReadmeFile>
+        <PackageIcon>icon.png</PackageIcon>
         <PackageProjectUrl>https://github.com/RVerheggen/ExcelGen</PackageProjectUrl>
         <RepositoryUrl>https://github.com/RVerheggen/ExcelGen</RepositoryUrl>
         <IncludeSymbols>true</IncludeSymbols>
@@ -36,6 +37,8 @@
                           ReferenceOutputAssembly="false"
                           OutputItemType="GeneratorOutput" />
         <None Include="PACKAGE.md" Pack="true" PackagePath="README.md" />
+        <!-- Rendered from icon.svg, because nuget.org does not accept SVG icons. -->
+        <None Include="..\..\assets\icon.png" Pack="true" PackagePath="icon.png" Visible="false" />
     </ItemGroup>
 
     <Target Name="IncludeAbstractionsInPackage" DependsOnTargets="ResolveReferences">
