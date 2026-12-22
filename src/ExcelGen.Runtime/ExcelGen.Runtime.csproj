@@ -12,7 +12,8 @@
     <PropertyGroup>
         <IsPackable>true</IsPackable>
         <PackageId>ExcelGen</PackageId>
-        <Version>0.1.0-preview.1</Version>
+        <!-- Releases take their version from the release tag. -->
+        <Version>0.0.0-local</Version>
         <Authors>RVerheggen</Authors>
         <Description>Source generator that turns annotated C# classes and records into fast, strongly typed Excel (.xlsx) exports. No reflection, no other packages, and compatible with trimming and Native AOT.</Description>
         <Copyright>Copyright (c) 2026 RVerheggen</Copyright>

@@ -5,6 +5,7 @@
     <File Path="docs/ColumnOrdering.md" />
     <File Path="docs/Diagnostics.md" />
     <File Path="docs/README.md" />
+    <File Path="docs/Releasing.md" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="tests/ExcelGen.Generator.Tests/ExcelGen.Generator.Tests.csproj" />

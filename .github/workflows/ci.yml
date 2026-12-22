@@ -4,6 +4,13 @@ on:
   push:
     branches: [master]
   pull_request:
+  # The release workflow runs the same checks and publishes the package they produce.
+  workflow_call:
+    inputs:
+      version:
+        description: Package version. Leave empty for a build that is not published.
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -12,14 +19,17 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - run: dotnet build ExcelGen.slnx --configuration Release
       - run: dotnet test --solution ExcelGen.slnx --configuration Release --no-build
-      - run: dotnet pack src/ExcelGen.Runtime --configuration Release --output artifacts
-      - uses: actions/upload-artifact@v4
+      - name: Pack
+        run: dotnet pack src/ExcelGen.Runtime --configuration Release --output artifacts ${VERSION:+-p:Version="$VERSION"}
+        env:
+          VERSION: ${{ inputs.version }}
+      - uses: actions/upload-artifact@v7
         with:
           name: package
           path: artifacts
@@ -34,11 +44,11 @@ jobs:
       matrix:
         sdk: [8, 9, 10, 11]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ matrix.sdk }}.0.x
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: package
           path: artifacts
