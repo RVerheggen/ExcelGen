@@ -74,12 +74,14 @@ internal static class ExcelDispatcherEmitter
                 $"{type.Name}_ExcelMapper.WriteSheet(wb, sheetName, (IEnumerable<{fullTypeName}>)items); return;"));
     }
 
+    // Internal because every project using the generator emits this class; public copies would make
+    // AddSheet calls ambiguous when one such project references another.
     private static ClassDeclarationSyntax CreateExtensionsClass() =>
         ClassDeclaration("ExcelGenExtensions")
-            .AddModifiers(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword))
-            .AddMembers(CreateAddSheetMethod());
+            .AddModifiers(Token(SyntaxKind.InternalKeyword), Token(SyntaxKind.StaticKeyword))
+            .AddMembers(CreateGenericAddSheetMethod());
 
-    private static MethodDeclarationSyntax CreateAddSheetMethod() =>
+    private static MethodDeclarationSyntax CreateGenericAddSheetMethod() =>
         MethodDeclaration(PredefinedType(Token(SyntaxKind.VoidKeyword)), "AddSheet")
             .AddModifiers(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword))
             .AddTypeParameterListParameters(TypeParameter("T"))
@@ -94,7 +96,19 @@ internal static class ExcelDispatcherEmitter
     private static ClassDeclarationSyntax CreateConvenienceClass(INamedTypeSymbol type) =>
         ClassDeclaration($"{type.Name}_ExcelConvenience")
             .AddModifiers(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword))
-            .AddMembers(CreateToExcelMethod(type));
+            .AddMembers(CreateTypedAddSheetMethod(type), CreateToExcelMethod(type));
+
+    // Preferred over the generic overload by overload resolution, and usable from referencing projects.
+    private static MethodDeclarationSyntax CreateTypedAddSheetMethod(INamedTypeSymbol type) =>
+        MethodDeclaration(PredefinedType(Token(SyntaxKind.VoidKeyword)), "AddSheet")
+            .AddModifiers(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword))
+            .AddParameterListParameters(
+                Parameter(Identifier("wb"))
+                    .WithType(ParseTypeName("ExcelWorkbook"))
+                    .AddModifiers(Token(SyntaxKind.ThisKeyword)),
+                GeneratorHelpers.Parameter("sheetName", "string"),
+                GeneratorHelpers.Parameter("items", $"IEnumerable<{type.ToDisplayString()}>"))
+            .WithBody(Block(ParseStatement($"{type.Name}_ExcelMapper.WriteSheet(wb, sheetName, items);")));
 
     private static MethodDeclarationSyntax CreateToExcelMethod(INamedTypeSymbol type)
     {
@@ -110,7 +124,7 @@ internal static class ExcelDispatcherEmitter
                     .WithDefault(EqualsValueClause(LiteralExpression(SyntaxKind.NullLiteralExpression))))
             .WithBody(Block(
                 ParseStatement("var wb = WorkbookFactory.Create();"),
-                ParseStatement($"wb.AddSheet(sheetName ?? \"{type.Name}\", items);"),
+                ParseStatement($"{type.Name}_ExcelMapper.WriteSheet(wb, sheetName ?? \"{type.Name}\", items);"),
                 ParseStatement("return wb;")));
     }
 }

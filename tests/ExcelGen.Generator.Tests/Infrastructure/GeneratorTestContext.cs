@@ -16,6 +16,14 @@ internal sealed record GeneratorTestContext(
         .Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
         .ToImmutableArray();
 
+    public MetadataReference ToReference()
+    {
+        using var stream = new MemoryStream();
+        var result = UpdatedCompilation.Emit(stream);
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics));
+        return MetadataReference.CreateFromImage(stream.ToArray());
+    }
+
     public string GeneratedSource(string hintName) => RunResult.Results
         .SelectMany(static result => result.GeneratedSources)
         .Single(source => source.HintName == hintName)

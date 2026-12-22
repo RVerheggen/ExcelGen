@@ -12,13 +12,16 @@ internal static class GeneratorTestHarness
 {
     private static readonly ImmutableArray<MetadataReference> References = CreateReferences();
 
-    public static GeneratorTestContext Run(string source)
+    public static GeneratorTestContext Run(
+        string source,
+        string assemblyName = "ExcelGen.Generator.Tests.Input",
+        params MetadataReference[] additionalReferences)
     {
         var parseOptions = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview);
         var compilation = CSharpCompilation.Create(
-            assemblyName: "ExcelGen.Generator.Tests.Input",
+            assemblyName: assemblyName,
             syntaxTrees: [CSharpSyntaxTree.ParseText(source, parseOptions)],
-            references: References,
+            references: References.AddRange(additionalReferences),
             options: new CSharpCompilationOptions(
                 OutputKind.DynamicallyLinkedLibrary,
                 nullableContextOptions: NullableContextOptions.Enable));

@@ -67,6 +67,12 @@ For each class, it generates:
 - Column mappings based on [ExcelColumn]
 - Validation diagnostics when misconfigured
 
+### Multiple projects
+
+Several projects in a solution can use ExcelGen and reference each other. Each model gets its own public `ToExcel` and `AddSheet` extension methods, so models from a referenced project can be exported directly.
+
+The generic `AddSheet<T>` method is internal to each project and only handles models declared in that project.
+
 ---
 
 ## Documentation
