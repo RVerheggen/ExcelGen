@@ -41,16 +41,18 @@ internal static class ExcelMapperEmitter
     {
         var statements = new List<StatementSyntax>
         {
-            ParseStatement("var ws = ExcelGenRuntime.EnsureWorksheet(wb, sheetName);"),
-            ParseStatement("WriteHeader(ws);"),
-            ParseStatement("int row = 2;"),
-            ParseStatement("foreach (var it in items) { WriteRow(ws, row++, it); }")
+            ParseStatement("var ws = ExcelGenRuntime.EnsureWorksheet(wb, sheetName);")
         };
 
+        // Styles are set while the sheet is empty so that new cells inherit them. Setting them afterwards
+        // would update every written cell individually.
         AddFontStatement(type, statements);
         AddWorksheetWrapStatement(type, statements);
-        AddHeaderColorStatement(type, statements);
         statements.Add(ParseStatement("ApplyColumnStyles(ws);"));
+        statements.Add(ParseStatement("WriteHeader(ws);"));
+        statements.Add(ParseStatement("int row = 2;"));
+        statements.Add(ParseStatement("foreach (var it in items) { WriteRow(ws, row++, it); }"));
+        AddHeaderColorStatement(type, statements);
         AddAutoSizeStatement(type, statements);
         statements.Add(ParseStatement("ApplyExplicitColumnWidths(ws);"));
         statements.Add(ParseStatement("ApplyColumnVisibility(ws);"));
@@ -132,14 +134,6 @@ internal static class ExcelMapperEmitter
         {
             statements.Add(ParseStatement(
                 $"ExcelGenRuntime.SetCellValue(ws, rowIndex, {column.ExcelIndex}, item.{column.Property.Name});"));
-
-            var format = ExcelTypeMetadata.GetColumnFormat(column.Property);
-            if (format != null)
-            {
-                statements.Add(ParseStatement(
-                    $"ExcelGenRuntime.SetCellNumberFormat(ws, rowIndex, {column.ExcelIndex}, " +
-                    $"{GeneratorHelpers.Literal(format)});"));
-            }
         }
 
         return GeneratorHelpers.VoidMethod(
@@ -174,6 +168,14 @@ internal static class ExcelMapperEmitter
         var statements = new List<StatementSyntax>();
         foreach (var column in ExcelColumnOrdering.GetColumns(type))
         {
+            var format = ExcelTypeMetadata.GetColumnFormat(column.Property);
+            if (format != null)
+            {
+                statements.Add(ParseStatement(
+                    $"ExcelGenRuntime.SetColumnNumberFormat(ws, {column.ExcelIndex}, " +
+                    $"{GeneratorHelpers.Literal(format)});"));
+            }
+
             AddColumnAlignmentStatements(column, statements);
 
             var wrapText = ExcelTypeMetadata.GetColumnEnumArgument(column.Property, "WrapText");

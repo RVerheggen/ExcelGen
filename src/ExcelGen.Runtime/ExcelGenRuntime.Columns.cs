@@ -23,6 +23,15 @@ public static partial class ExcelGenRuntime
     }
 
     /// <summary>
+    /// Set the number format for every cell in an Excel column.
+    /// </summary>
+    public static void SetColumnNumberFormat(ExcelWorksheet worksheet, int col, string format)
+    {
+        var ws = WorkbookFactory.UnwrapWorksheet(worksheet);
+        ws.Column(col).Style.NumberFormat.Format = format;
+    }
+
+    /// <summary>
     /// Set horizontal alignment for every cell in an Excel column.
     /// </summary>
     public static void SetColumnHorizontalAlignment(

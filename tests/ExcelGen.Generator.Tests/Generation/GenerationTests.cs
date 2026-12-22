@@ -58,7 +58,7 @@ public class GenerationTests
         Assert.Contains("SetHeaderCell(ws, 1, 2, @\"BirthDate\")", source, StringComparison.Ordinal);
         Assert.Contains("SetCellValue(ws, rowIndex, 1, item.Name)", source, StringComparison.Ordinal);
         Assert.Contains("SetCellValue(ws, rowIndex, 2, item.BirthDate)", source, StringComparison.Ordinal);
-        Assert.Contains("SetCellNumberFormat(ws, rowIndex, 2, @\"dd-MM-yyyy\")", source, StringComparison.Ordinal);
+        Assert.Contains("SetColumnNumberFormat(ws, 2, @\"dd-MM-yyyy\")", source, StringComparison.Ordinal);
         Assert.DoesNotContain("NotExported", source, StringComparison.Ordinal);
     }
 

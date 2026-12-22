@@ -70,9 +70,9 @@ Columns declared on base classes are included, also when the base class lives in
 
 ### Formatting scope and precedence
 
-Class-level `WrapText` is the worksheet default and applies to headers, data, and cells added later. Column-level wrapping and alignment apply to the entire generated column, including its header and future cells. `WrapText.Inherit` leaves the worksheet setting unchanged, while an explicit `WrapText.None` or `WrapText.Wrap` overrides it for that column.
+Class-level `WrapText` is the worksheet default and applies to headers, data, and cells added later. Column-level wrapping and alignment apply to the entire generated column, including its header and future cells. Number formats apply to the whole column except its header. `WrapText.Inherit` leaves the worksheet setting unchanged, while an explicit `WrapText.None` or `WrapText.Wrap` overrides it for that column.
 
-Column formatting is applied before automatic sizing. Explicit widths are applied after automatic sizing, and visibility is applied last. This ensures that a configured width wins over `AutoSizeColumns` and that hidden columns retain their final layout.
+Worksheet and column formatting is applied before any rows are written, so new cells inherit it. Explicit widths are applied after automatic sizing, and visibility is applied last. This ensures that a configured width wins over `AutoSizeColumns` and that hidden columns retain their final layout.
 
 ---
 

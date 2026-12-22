@@ -31,11 +31,7 @@ public static partial class ExcelGenRuntime
         var c = ws.Cell(row, col);
         c.Value = text;
         c.Style.Font.Bold = true;
-    }
-
-    public static void SetCellNumberFormat(ExcelWorksheet worksheet, int row, int col, string format)
-    {
-        var ws = WorkbookFactory.UnwrapWorksheet(worksheet);
-        ws.Cell(row, col).Style.NumberFormat.Format = format;
+        // The column's number format is meant for data; one with a text section could alter or hide the header.
+        c.Style.NumberFormat.NumberFormatId = 0;
     }
 }

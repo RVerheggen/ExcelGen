@@ -33,6 +33,26 @@ public class FormattingRuntimeTests
     }
 
     [Fact]
+    public void Column_number_format_applies_to_cells_written_later()
+    {
+        var workbook = WorkbookFactory.Create();
+        var worksheet = ExcelGenRuntime.EnsureWorksheet(workbook, "People");
+
+        ExcelGenRuntime.SetColumnNumberFormat(worksheet, 1, "dd-MM-yyyy");
+        ExcelGenRuntime.SetHeaderCell(worksheet, 1, 1, "BirthDate");
+        ExcelGenRuntime.SetCellValue(worksheet, 2, 1, new DateTime(1985, 1, 2));
+
+        using var reopened = Open(workbook);
+        var sheet = reopened.Worksheet("People");
+
+        Assert.Equal("BirthDate", sheet.Cell(1, 1).GetString());
+        Assert.Equal(0, sheet.Cell(1, 1).Style.NumberFormat.NumberFormatId);
+        Assert.True(sheet.Cell(1, 1).Style.Font.Bold);
+        Assert.Equal("dd-MM-yyyy", sheet.Cell(2, 1).Style.NumberFormat.Format);
+        Assert.Equal(new DateTime(1985, 1, 2), sheet.Cell(2, 1).GetDateTime());
+    }
+
+    [Fact]
     public void Visibility_and_explicit_width_are_preserved_after_auto_sizing()
     {
         var workbook = WorkbookFactory.Create();

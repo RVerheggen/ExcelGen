@@ -45,6 +45,8 @@ public class FormattingGenerationTests
             source,
             "SetWorksheetWrapText(ws, WrapText.Wrap)",
             "ApplyColumnStyles(ws)",
+            "WriteHeader(ws)",
+            "WriteRow(ws, row++, it)",
             "AdjustColumnsToContents(ws)",
             "ApplyExplicitColumnWidths(ws)",
             "ApplyColumnVisibility(ws)");
