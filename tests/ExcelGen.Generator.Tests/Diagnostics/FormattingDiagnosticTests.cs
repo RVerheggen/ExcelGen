@@ -45,6 +45,8 @@ public class FormattingDiagnosticTests
                 [ExcelColumn] public int Id { get; set; }
                 [ExcelColumn] public decimal? Salary { get; set; }
                 [ExcelColumn] public DateTime? BirthDate { get; set; }
+                [ExcelColumn] public TimeSpan Duration { get; set; }
+                [ExcelColumn] public TimeSpan? Break { get; set; }
                 [ExcelColumn] public Status Status { get; set; }
             }
             """);
@@ -73,7 +75,7 @@ public class FormattingDiagnosticTests
     }
 
     [Fact]
-    public void Allows_nullable_numeric_and_date_formatting()
+    public void Allows_nullable_numeric_date_and_time_formatting()
     {
         var result = GeneratorTestHarness.Run("""
             using System;
@@ -82,11 +84,25 @@ public class FormattingDiagnosticTests
             {
                 [ExcelColumn(Format = "0.00")] public decimal? Salary { get; set; }
                 [ExcelColumn(Format = "yyyy-MM-dd")] public DateTime? BirthDate { get; set; }
+                [ExcelColumn(Format = "[h]:mm")] public TimeSpan? Duration { get; set; }
             }
             """);
 
         result.HasNoGeneratorDiagnostics();
         result.Compiles();
+    }
+
+    [Fact]
+    public void Only_the_system_time_span_is_supported()
+    {
+        var result = GeneratorTestHarness.Run("""
+            using ExcelGen.Abstractions;
+            namespace Demo;
+            public struct TimeSpan { }
+            [ExcelClass] public class Person { [ExcelColumn] public TimeSpan Duration { get; set; } }
+            """);
+
+        result.SingleDiagnostic("EXCELGEN003");
     }
 
     [Fact]

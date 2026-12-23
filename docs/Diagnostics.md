@@ -23,6 +23,6 @@ EXCELGEN014 | Error | `[ExcelClass]` is applied to a static, generic, nested, or
 EXCELGEN015 | Error | Multiple annotated types have the same simple name and would produce colliding generated names
 EXCELGEN016 | Error | A wrap-text or alignment property has an unsupported enum value, including class-level `WrapText.Inherit`
 
-Nullable numeric types and `DateTime?` support number formats. Unsupported nullable property types receive `EXCELGEN003` instead of an additional `EXCELGEN007`.
+Nullable numeric types, `DateTime?` and `TimeSpan?` support number formats. Unsupported nullable property types receive `EXCELGEN003` instead of an additional `EXCELGEN007`.
 
 When a type has an Error diagnostic, ExcelGen does not emit its mapper or dispatcher case. Types with Warning diagnostics continue generating. If every discovered type is invalid, no dispatcher is emitted.

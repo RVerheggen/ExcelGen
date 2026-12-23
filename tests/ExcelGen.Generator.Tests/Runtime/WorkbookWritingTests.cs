@@ -136,6 +136,45 @@ public class WorkbookWritingTests
     }
 
     [Fact]
+    public void Times_are_written_as_elapsed_time()
+    {
+        using var file = Write(worksheet =>
+        {
+            ExcelGenRuntime.SetColumnNumberFormat(worksheet, 2, "[mm]:ss");
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 1, new TimeSpan(26, 30, 15));
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 2, TimeSpan.FromMinutes(90));
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 3, (TimeSpan?)null);
+        });
+
+        var sheet = file.Worksheet(1);
+        Assert.Equal(new TimeSpan(26, 30, 15), sheet.Cell(1, 1).GetTimeSpan());
+        Assert.Equal(46, sheet.Cell(1, 1).Style.NumberFormat.NumberFormatId);
+        Assert.Equal("[mm]:ss", sheet.Cell(1, 2).Style.NumberFormat.Format);
+        Assert.True(sheet.Cell(1, 3).IsEmpty());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("[h]:mm")]
+    [InlineData("[mm]:ss")]
+    public void Auto_size_makes_room_for_long_times(string? format)
+    {
+        Assert.True(GetWidth(TimeSpan.FromHours(5000)) > GetWidth(TimeSpan.FromHours(5)));
+
+        double GetWidth(TimeSpan value)
+        {
+            using var file = Write(worksheet =>
+            {
+                ExcelGenRuntime.EnableColumnAutoSize(worksheet);
+                if (format != null)
+                    ExcelGenRuntime.SetColumnNumberFormat(worksheet, 1, format);
+                ExcelGenRuntime.SetCellValue(worksheet, 1, 1, value);
+            });
+            return file.Worksheet(1).Column(1).Width;
+        }
+    }
+
+    [Fact]
     public void Auto_size_follows_the_widest_cell_as_displayed()
     {
         using var file = Write(worksheet =>

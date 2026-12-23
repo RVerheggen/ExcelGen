@@ -38,7 +38,7 @@ internal sealed record ExcelModel(
             column.ExcelIndex,
             column.Property.Name,
             ExcelTypeMetadata.GetColumnName(column.Property),
-            ExcelTypeMetadata.HasCellValueOverload(column.Property.Type),
+            ExcelTypeMetadata.IsSupportedType(column.Property.Type),
             ExcelEnumModel.Create(column.Property.Type),
             ExcelTypeMetadata.GetColumnFormat(column.Property),
             ExcelTypeMetadata.GetColumnWidth(column.Property),

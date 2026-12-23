@@ -47,21 +47,8 @@ internal static class ExcelTypeMetadata
                    SpecialType.System_Double or
                    SpecialType.System_Decimal or
                    SpecialType.System_DateTime ||
-               type.TypeKind == TypeKind.Enum;
-    }
-
-    /// <summary>
-    /// Whether the runtime can write the type without boxing it. TimeSpan can be written, but is not officially supported.
-    /// </summary>
-    public static bool HasCellValueOverload(ITypeSymbol type)
-    {
-        if (IsSupportedType(type))
-            return true;
-
-        if (TryGetNullableUnderlyingType(type, out var underlyingType))
-            type = underlyingType!;
-
-        return type is { Name: "TimeSpan", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } };
+               type.TypeKind == TypeKind.Enum ||
+               IsTimeSpan(type);
     }
 
     public static bool TryGetNullableUnderlyingType(ITypeSymbol type, out ITypeSymbol? underlyingType)
@@ -86,7 +73,11 @@ internal static class ExcelTypeMetadata
             SpecialType.System_Single or
             SpecialType.System_Double or
             SpecialType.System_Decimal or
-            SpecialType.System_DateTime;
+            SpecialType.System_DateTime ||
+        IsTimeSpan(type);
+
+    private static bool IsTimeSpan(ITypeSymbol type) =>
+        type is { Name: "TimeSpan", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } };
 
     public static string? GetClassArgument(INamedTypeSymbol type, string name)
     {

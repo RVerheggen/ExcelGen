@@ -200,7 +200,8 @@ internal sealed class SheetWriter
     {
         var target = BeginCell(row, column);
         _writer.Write(target.Time.Number);
-        EndDate(target, value.TotalDays, _writer.Write(value.TotalDays), "000:00:00");
+        var sample = Math.Abs(value.TotalHours) < 1000 ? "000:00:00" : "000000:00:00";
+        EndDate(target, value.TotalDays, _writer.Write(value.TotalDays), sample);
     }
 
     /// <summary>

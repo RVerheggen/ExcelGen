@@ -50,6 +50,21 @@ HorizontalAlignment | Supported | Set horizontal alignment for the entire genera
 VerticalAlignment | Supported | Set vertical alignment for the entire generated column
 WrapText | Supported | Override class-level wrapping with `None` or `Wrap`; defaults to `Inherit`
 
+### Supported property types
+
+Type | In Excel
+-----|---------
+`string` | Text
+`bool` | TRUE or FALSE
+`byte`, `short`, `int`, `long`, `float`, `double`, `decimal` | Number
+`DateTime` | Date, or date and time when the value has a time
+`TimeSpan` | Elapsed time as `[h]:mm:ss`, so 26 hours shows as `26:00:00`
+Enums | The name of the value
+
+The nullable versions are supported too, and `null` gives an empty cell. Other types produce `EXCELGEN003` and are written as text where Excel has no matching type.
+
+Excel cannot show negative times: a negative `TimeSpan` appears as `####`. Export `TotalHours` or `TotalMinutes` as a number if values can be negative.
+
 ### Records
 
 Annotate properties in the record body as usual. For positional parameters, target the generated property:

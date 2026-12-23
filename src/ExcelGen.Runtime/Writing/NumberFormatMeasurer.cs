@@ -10,15 +10,17 @@ internal sealed class NumberFormatMeasurer
 {
     // Excel shows at most this many characters for unformatted numbers.
     private const int MaximumGeneralLength = 11;
+    private const string ElapsedSample = "000";
     private readonly FontMetrics _font;
     private readonly double _digitWidth;
     private readonly double _literalWidth;
-    private readonly bool _isDate;
+    private readonly bool _hasDatePart;
     private readonly bool _isGeneral;
     private readonly bool _hasThousandsSeparator;
     private readonly bool _isPercentage;
     private readonly int _integerDigits;
     private readonly int _decimals;
+    private readonly int _elapsedUnitsPerDay;
 
     public NumberFormatMeasurer(string? format, FontMetrics font)
     {
@@ -47,7 +49,7 @@ internal sealed class NumberFormatMeasurer
                     index++;
                     break;
                 case '[':
-                    _isDate |= AppendBracket(literals, ReadUntil(format, ']', ref index));
+                    _elapsedUnitsPerDay = Math.Max(_elapsedUnitsPerDay, AppendBracket(literals, ReadUntil(format, ']', ref index)));
                     break;
                 case '0' or '#' or '?':
                     if (isAfterDecimalPoint)
@@ -72,7 +74,7 @@ internal sealed class NumberFormatMeasurer
                     break;
                 case 'y' or 'Y' or 'm' or 'M' or 'd' or 'D' or 'h' or 'H' or 's' or 'S':
                     literals.Append(ReadDatePart(format, ref index));
-                    _isDate = true;
+                    _hasDatePart = true;
                     break;
                 default:
                     literals.Append(character);
@@ -80,23 +82,32 @@ internal sealed class NumberFormatMeasurer
             }
         }
 
-        _literalWidth = _font.Measure(literals.ToString()) + (_isDate ? _decimals * _digitWidth : 0);
+        _literalWidth = _font.Measure(literals.ToString()) + (IsDate ? _decimals * _digitWidth : 0);
     }
+
+    private bool IsDate => _hasDatePart || _elapsedUnitsPerDay > 0;
 
     public double Measure(double value, Utf8Writer writer, int length)
     {
         if (_isGeneral)
             return writer.MeasureLast(length, MaximumGeneralLength, _font);
-        if (_isDate)
-            return _literalWidth;
+        if (IsDate)
+        {
+            // The sample has room for three digits of elapsed time, such as 999 hours.
+            var elapsedDigits = CountDigits(Math.Abs(value) * _elapsedUnitsPerDay);
+            return _literalWidth + Math.Max(0, elapsedDigits - ElapsedSample.Length) * _digitWidth;
+        }
 
         var magnitude = Math.Abs(_isPercentage ? value * 100 : value);
-        var digits = Math.Max(Math.Max(_integerDigits, 1), magnitude >= 1 ? (int)Math.Floor(Math.Log10(magnitude)) + 1 : 1);
+        var digits = Math.Max(_integerDigits, CountDigits(magnitude));
         var width = _literalWidth + (digits + _decimals) * _digitWidth;
         if (_hasThousandsSeparator)
             width += (digits - 1) / 3 * _font.Measure(".");
         return value < 0 ? width + _font.Measure("-") : width;
     }
+
+    private static int CountDigits(double magnitude) =>
+        magnitude >= 1 ? (int)Math.Floor(Math.Log10(magnitude)) + 1 : 1;
 
     private static string ReadUntil(string format, char end, ref int index)
     {
@@ -125,19 +136,25 @@ internal sealed class NumberFormatMeasurer
     }
 
     // Brackets hold currency symbols ([$€-413]), elapsed time ([h]), or colors and conditions without width.
-    private static bool AppendBracket(StringBuilder literals, string content)
+    // Returns how many units of elapsed time a day has, or zero for other brackets.
+    private static int AppendBracket(StringBuilder literals, string content)
     {
         if (content.Length > 0 && content[0] == '$')
         {
             literals.Append(content, 1, IndexOfOrEnd(content, '-', 1) - 1);
-            return false;
+            return 0;
         }
 
         if (content.Length == 0 || content.Trim('h', 'H', 'm', 'M', 's', 'S').Length > 0)
-            return false;
+            return 0;
 
-        literals.Append("000");
-        return true;
+        literals.Append(ElapsedSample);
+        return char.ToLowerInvariant(content[0]) switch
+        {
+            'h' => 24,
+            'm' => 24 * 60,
+            _ => 24 * 60 * 60
+        };
     }
 
     private static string GetDateSample(char part, int length) => (part, length) switch
