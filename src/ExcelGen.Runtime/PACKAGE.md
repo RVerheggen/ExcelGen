@@ -1,12 +1,6 @@
 # ExcelGen
 
-ExcelGen is a C# source generator that turns annotated classes and records into fast, strongly typed Excel exports.
-
-- No reflection, and compatible with trimming and Native AOT
-- Writes .xlsx files directly, without other packages
-- Low memory use: rows are written straight to the file
-- Optional stronger compression for smaller files
-- Mistakes in the configuration show up as compiler errors and warnings
+Turn annotated classes into fast, strongly typed Excel exports. ExcelGen is a C# source generator, so the export code is written while you compile and nothing is looked up at runtime.
 
 ```csharp
 using ExcelGen.Abstractions;
@@ -15,17 +9,27 @@ using ExcelGen.Runtime;
 [ExcelClass(AutoSizeColumns = true)]
 public class Person
 {
-    [ExcelColumn(ColumnName = "Full name", Order = 1)]
+    [ExcelColumn(ColumnName = "Full name")]
     public string Name { get; set; } = "";
 
-    [ExcelColumn(Format = "dd-MM-yyyy")]
+    [ExcelColumn(ColumnName = "Date of birth", Format = "dd-MM-yyyy")]
     public DateTime BirthDate { get; set; }
 }
+```
 
+```csharp
 people.ToExcel().SaveAs("people.xlsx");
 ```
 
-Several sheets in one workbook:
+## Why ExcelGen
+
+- **Little code:** describe the columns with attributes and export any list in one line.
+- **Fast, with low memory use:** rows are written straight to the file.
+- **No reflection:** works with trimming and Native AOT.
+- **Early feedback:** mistakes such as duplicate columns or invalid colors are compiler errors and warnings.
+- **No other packages:** Excel does not need to be installed either.
+
+## Several sheets
 
 ```csharp
 var workbook = WorkbookFactory.Create();
@@ -36,9 +40,26 @@ workbook.SaveTo(stream);
 
 Your data is read when you save, so keep a database connection open until then. For smaller files that take longer to write, pass `CompressionLevel.Optimal` when saving.
 
+## Benchmarks
+
+Exporting 50,000 rows with 10 columns:
+
+| Library | Time | Memory allocated |
+|---|---:|---:|
+| **ExcelGen** | **34 ms** | **0.009 MB** |
+| SpreadCheetah | 35 ms | 0.011 MB |
+| LargeXlsx | 47 ms | 0.1 MB |
+| MiniExcel | 110 ms | 181 MB |
+| Open XML SDK (streaming) | 300 ms | 188 MB |
+| EPPlus 4 | 628 ms | 206 MB |
+| ClosedXML | 706 ms | 494 MB |
+| NPOI | 1,332 ms | 687 MB |
+
+Most of these libraries can do more than create files from lists of objects, which is all ExcelGen does. See the [benchmark page](https://github.com/RVerheggen/ExcelGen/blob/master/docs/Benchmarks.md) for versions, file sizes and other details.
+
 ## Requirements
 
 - .NET 8 SDK or later, or Visual Studio 2022 version 17.3 or later
 - Projects targeting .NET 8 or later, or anything else that supports .NET Standard 2.0
 
-See the [documentation](https://github.com/RVerheggen/ExcelGen/tree/master/docs) for all options and diagnostics.
+See the [documentation](https://github.com/RVerheggen/ExcelGen#documentation) for all options and diagnostics.

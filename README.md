@@ -1,0 +1,143 @@
+<img src="assets/icon.svg" alt="" width="96" align="right">
+
+# ExcelGen
+
+Turn annotated classes into fast, strongly typed Excel exports. ExcelGen is a C# source generator, so the export code is written while you compile and nothing is looked up at runtime.
+
+[![CI](https://github.com/RVerheggen/ExcelGen/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/RVerheggen/ExcelGen/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+```csharp
+using ExcelGen.Abstractions;
+using ExcelGen.Runtime;
+
+[ExcelClass(AutoSizeColumns = true)]
+public class Person
+{
+    [ExcelColumn(ColumnName = "Full name")]
+    public string Name { get; set; } = "";
+
+    [ExcelColumn(ColumnName = "Date of birth", Format = "dd-MM-yyyy")]
+    public DateTime BirthDate { get; set; }
+}
+```
+
+```csharp
+people.ToExcel().SaveAs("people.xlsx");
+```
+
+## Why ExcelGen
+
+- **Little code:** describe the columns with attributes and export any list in one line.
+- **Fast, with low memory use:** rows are written straight to the file. See the [benchmarks](#benchmarks).
+- **No reflection:** works with trimming and Native AOT.
+- **Early feedback:** mistakes such as duplicate columns or invalid colors are [compiler errors and warnings](docs/Diagnostics.md).
+- **No other packages:** Excel does not need to be installed either.
+
+## Installation
+
+> **Planned:** the package is not published on nuget.org yet. Until then, create it with `dotnet pack src/ExcelGen.Runtime --output artifacts`.
+
+```shell
+dotnet add package ExcelGen
+```
+
+You need the .NET 8 SDK or later, or Visual Studio 2022 version 17.3 or later. Projects can target .NET 8 or later, or anything else that supports .NET Standard 2.0. The build for .NET 8 and later uses the least memory.
+
+## More examples
+
+### Several sheets
+
+Each list becomes its own sheet, in the order in which you add them:
+
+```csharp
+var workbook = WorkbookFactory.Create();
+workbook.AddSheet("People", people);
+workbook.AddSheet("Books", books);
+workbook.SaveAs("library.xlsx");
+```
+
+### Formatting
+
+```csharp
+[ExcelClass(AutoSizeColumns = true, FontName = "Arial", HeaderBackgroundColor = "#DDEBF7")]
+public class Book
+{
+    [ExcelColumn(Order = 1, Width = 40, WrapText = WrapText.Wrap)]
+    public string Title { get; set; } = "";
+
+    [ExcelColumn(Order = 2, Format = "€ #,##0.00", HorizontalAlignment = ExcelHorizontalAlignment.Right)]
+    public decimal Price { get; set; }
+
+    [ExcelColumn(Order = 3, ColumnName = "Reading time", Format = "[h]:mm")]
+    public TimeSpan ReadingTime { get; set; }
+}
+```
+
+See [Attributes](docs/Attributes.md) for all options and supported property types.
+
+### Streams and smaller files
+
+```csharp
+workbook.SaveTo(stream);             // any writable stream, such as a web response
+var bytes = workbook.ToByteArray();
+
+// Takes longer to write. CompressionLevel is in System.IO.Compression.
+workbook.SaveAs("library.xlsx", CompressionLevel.Optimal);
+```
+
+## Benchmarks
+
+Exporting 50,000 rows with 10 columns:
+
+| Library | Time | Memory allocated |
+|---|---:|---:|
+| **ExcelGen** | **34 ms** | **0.009 MB** |
+| SpreadCheetah | 35 ms | 0.011 MB |
+| LargeXlsx | 47 ms | 0.1 MB |
+| MiniExcel | 110 ms | 181 MB |
+| Open XML SDK (streaming) | 300 ms | 188 MB |
+| EPPlus 4 | 628 ms | 206 MB |
+| ClosedXML | 706 ms | 494 MB |
+| NPOI | 1,332 ms | 687 MB |
+
+Measured on .NET 10 with an AMD Ryzen 7 9800X3D. See [Benchmarks](docs/Benchmarks.md) for versions, file sizes, the difference with SpreadCheetah, and how to run them yourself.
+
+Keep in mind that these libraries have different goals. ExcelGen only creates files from lists of objects. Most of the others can do things that ExcelGen cannot, such as writing formulas and images or reading existing files.
+
+## How it works
+
+For each class with `[ExcelClass]`, ExcelGen generates code that reads the properties directly. This is part of what it generates for `Person`:
+
+```csharp
+public static void WriteRow(ExcelWorksheet ws, int rowIndex, Person item)
+{
+    ExcelGenRuntime.SetCellValue(ws, rowIndex, 1, item.Name);
+    ExcelGenRuntime.SetCellValue(ws, rowIndex, 2, item.BirthDate);
+}
+```
+
+Several projects in a solution can use ExcelGen and reference each other. Each model gets its own public `ToExcel` and `AddSheet` extension methods, so models from a referenced project can be exported directly. The generic `AddSheet<T>` method is internal to each project and only handles models declared in that project.
+
+## Good to know
+
+**Your data is read when you save.** `AddSheet` and `ToExcel` only remember your data, which keeps memory use low. This means that:
+
+- Changes to a list after `AddSheet` appear in the file.
+- A database query runs while saving, so its connection or `DbContext` must still be open. Pass `query.ToList()` to read the data earlier.
+- Saving twice reads the data twice.
+
+**Automatic sizing needs to see all rows first.** With `AutoSizeColumns`, lists and other collections are read twice per save: once to measure the columns and once to write them. Queries are read only once, so their sheet is kept in memory until all columns are measured.
+
+**A failed export leaves your old file alone.** `SaveAs` replaces an existing file only when the new one is complete.
+
+## Documentation
+
+- [Attributes](docs/Attributes.md): all options and supported property types
+- [Column ordering](docs/ColumnOrdering.md)
+- [Diagnostics](docs/Diagnostics.md): the errors and warnings, and how they affect generation
+- [Benchmarks](docs/Benchmarks.md)
+
+## License
+
+[MIT](LICENSE)
