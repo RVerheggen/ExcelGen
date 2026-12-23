@@ -54,7 +54,8 @@ internal sealed class WorkbookPackage
     private static void WriteEntry(ZipArchive archive, string name, Action<StreamWriter> write)
     {
         using var writer = new StreamWriter(
-            archive.CreateEntry(name, CompressionLevel.Optimal).Open(),
+            // Optimal takes about three times as long for files that are roughly half the size.
+            archive.CreateEntry(name, CompressionLevel.Fastest).Open(),
             new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         writer.Write("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n");
         write(writer);

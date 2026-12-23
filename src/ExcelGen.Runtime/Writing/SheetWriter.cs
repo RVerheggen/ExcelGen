@@ -16,6 +16,9 @@ internal sealed class SheetWriter
     private const int MaximumTextLength = 32_767;
     private const double MaximumColumnWidth = 255;
 
+    // Filling larger gaps would make files too big.
+    private const int MaximumFilledGap = 256;
+
     // Widths are stored in characters of the default font (7 pixels), including 5 pixels of padding.
     private const double CharacterPixels = 7;
     private const double PaddingPixels = 5;
@@ -232,13 +235,33 @@ internal sealed class SheetWriter
             throw new InvalidOperationException("Cells must be written from left to right.");
 
         var target = GetColumn(column);
+        // A cell without a reference follows the previous one, which makes files smaller and faster to write.
+        // Gaps get empty cells, because some readers ignore references when other cells do not have them.
+        if (column - _lastColumn <= MaximumFilledGap)
+        {
+            for (var skipped = _lastColumn + 1; skipped < column; skipped++)
+                WriteEmptyCell(skipped);
+            _writer.Write("<c s=\"");
+        }
+        else
+        {
+            _writer.Write("<c r=\"");
+            _writer.Write(target.Name);
+            _writer.Write(_rowName);
+            _writer.Write("\" s=\"");
+        }
+
         _lastColumn = column;
-        _writer.Write("<c r=\"");
-        _writer.Write(target.Name);
-        _writer.Write(_rowName);
-        _writer.Write("\" s=\"");
         _writer.Write(GetNumberText(getStyle(target)));
         return target;
+    }
+
+    private void WriteEmptyCell(int column)
+    {
+        var style = column < _columns.Length && _columns[column] is { } target ? target.Style : _sheetStyleIndex;
+        _writer!.Write("<c s=\"");
+        _writer.Write(GetNumberText(style));
+        _writer.Write("\"/>");
     }
 
     private void BeginRow(int row)

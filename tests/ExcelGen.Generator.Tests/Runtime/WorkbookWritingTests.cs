@@ -268,6 +268,27 @@ public class WorkbookWritingTests
         Assert.Throws<InvalidOperationException>(() => ExcelGenRuntime.SetCellValue(worksheet, 3, 1, "x"));
     }
 
+    [Fact]
+    public void Small_gaps_are_filled_and_cells_after_large_gaps_have_a_reference()
+    {
+        var workbook = WorkbookFactory.Create();
+        var worksheet = ExcelGenRuntime.EnsureWorksheet(workbook, "Data");
+        foreach (var (row, column) in new[] { (1, 1), (1, 2), (1, 4), (1, 300), (1, 301), (3, 2) })
+            ExcelGenRuntime.SetCellValue(worksheet, row, column, $"{row}-{column}");
+
+        var sheet = XDocument.Parse(ReadEntry(workbook, "xl/worksheets/sheet1.xml"));
+        Assert.Equal(
+            [("", "1-1"), ("", "1-2"), ("", ""), ("", "1-4"), ("KN1", "1-300"), ("", "1-301"), ("", ""), ("", "3-2")],
+            sheet.Descendants()
+                .Where(static element => element.Name.LocalName == "c")
+                .Select(static cell => ((string?)cell.Attribute("r") ?? "", cell.Value)));
+
+        using var file = ExcelFile.Open(workbook);
+        Assert.Equal(
+            ["A1=1-1", "B1=1-2", "D1=1-4", "KN1=1-300", "KO1=1-301", "B3=3-2"],
+            file.Worksheet(1).CellsUsed().Select(static cell => $"{cell.Address}={cell.GetText()}"));
+    }
+
     private static XLWorkbook Write(Action<ExcelWorksheet> write)
     {
         var workbook = WorkbookFactory.Create();
