@@ -4,11 +4,15 @@ Publishing a GitHub release tests ExcelGen and publishes the package to nuget.or
 
 1. Create a release on GitHub from `master` with a new tag, for example `v0.1.0-preview.1` or `v1.0.0`.
 2. Tick *Set as a pre-release* when the version has a suffix such as `-preview.1`.
-3. Publish the release. The *Release* workflow takes the version from the tag, runs all checks, and publishes the package they produced.
+3. Publish the release. The *Release* workflow takes the version from the tag, runs all checks, and then waits.
+4. Approve the deployment on the page of the workflow run. The package that was tested is then published.
 
 A version on nuget.org can be hidden but never replaced or reused, so fix mistakes with a new version.
 
 ## One-time setup
 
-1. On nuget.org, open *Trusted Publishing* from the account menu and add a policy with repository owner `RVerheggen`, repository `ExcelGen` and workflow file `release.yml`. Leave the environment empty.
+1. On nuget.org, open *Trusted Publishing* from the account menu and add a policy with repository owner `RVerheggen`, repository `ExcelGen` and workflow file `release.yml` and environment `nuget`. Allow it to push new packages and versions of `ExcelGen`.
 2. On GitHub, add a repository variable (not a secret) called `NUGET_USER` with the nuget.org profile name, not the email address.
+3. On GitHub, create an environment called `nuget` under *Settings > Environments*. Add yourself as required reviewer, and under *Deployment branches and tags* allow only tags that match `v*`. Releases run from their tag, so a rule for `master` would block them.
+
+Do not publish a release before the environment is protected, because GitHub creates a missing environment without any rules.

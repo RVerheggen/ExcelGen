@@ -48,6 +48,7 @@ jobs:
   publish:
     needs: ci
     runs-on: ubuntu-latest
+    environment: nuget # Only allows version tags and waits for approval. nuget.org checks this name too.
     permissions:
       id-token: write # Lets nuget.org verify this workflow, so no API key has to be stored.
     steps:
