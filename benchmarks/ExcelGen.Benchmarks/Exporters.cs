@@ -10,6 +10,7 @@ using NPOI.XSSF.Streaming;
 using NPOI.XSSF.UserModel;
 using OfficeOpenXml;
 using SpreadCheetah;
+using CompressionLevel = System.IO.Compression.CompressionLevel;
 using X = DocumentFormat.OpenXml.Spreadsheet;
 
 namespace ExcelGen.Benchmarks;
@@ -17,7 +18,8 @@ namespace ExcelGen.Benchmarks;
 /// <summary>The same export with each library: one sheet with a bold header row and formatted dates.</summary>
 internal static class Exporters
 {
-    public static void ExcelGen(List<Order> orders, Stream stream) => orders.ToExcel().SaveTo(stream);
+    public static void ExcelGen(List<Order> orders, Stream stream, CompressionLevel level) =>
+        orders.ToExcel().SaveTo(stream, level);
 
     public static void SpreadCheetah(List<Order> orders, Stream stream, SpreadCheetahCompressionLevel level)
     {

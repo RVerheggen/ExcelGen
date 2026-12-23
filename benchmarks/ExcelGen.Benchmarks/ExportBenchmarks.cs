@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Order;
 using LargeXlsx;
@@ -22,19 +23,22 @@ public class ExportBenchmarks
     public void Setup() => orders = Order.Create(Rows);
 
     [Benchmark(Baseline = true)]
-    public long ExcelGen() => Run(Exporters.ExcelGen);
+    public long ExcelGen() => Run((o, s) => Exporters.ExcelGen(o, s, CompressionLevel.Fastest));
+
+    [Benchmark(Description = "ExcelGen (Optimal)")]
+    public long ExcelGenOptimal() => Run((o, s) => Exporters.ExcelGen(o, s, CompressionLevel.Optimal));
+
+    [Benchmark(Description = "SpreadCheetah (Optimal)")]
+    public long SpreadCheetahOptimal() => Run((o, s) => Exporters.SpreadCheetah(o, s, SpreadCheetahCompressionLevel.Optimal));
 
     [Benchmark]
-    public long SpreadCheetah() => Run((o, s) => Exporters.SpreadCheetah(o, s, SpreadCheetahCompressionLevel.Optimal));
+    public long SpreadCheetah() => Run((o, s) => Exporters.SpreadCheetah(o, s, SpreadCheetahCompressionLevel.Fastest));
 
-    [Benchmark(Description = "SpreadCheetah (Fastest)")]
-    public long SpreadCheetahFastest() => Run((o, s) => Exporters.SpreadCheetah(o, s, SpreadCheetahCompressionLevel.Fastest));
+    [Benchmark(Description = "LargeXlsx (Optimal)")]
+    public long LargeXlsxOptimal() => Run((o, s) => Exporters.LargeXlsx(o, s, XlsxCompressionLevel.Optimal));
 
     [Benchmark]
-    public long LargeXlsx() => Run((o, s) => Exporters.LargeXlsx(o, s, XlsxCompressionLevel.Optimal));
-
-    [Benchmark(Description = "LargeXlsx (Fastest)")]
-    public long LargeXlsxFastest() => Run((o, s) => Exporters.LargeXlsx(o, s, XlsxCompressionLevel.Fastest));
+    public long LargeXlsx() => Run((o, s) => Exporters.LargeXlsx(o, s, XlsxCompressionLevel.Fastest));
 
     [Benchmark]
     public long MiniExcel() => Run(Exporters.MiniExcel);
