@@ -2,10 +2,14 @@
   <Project Path="src/ExcelGen.Generator/ExcelGen.Generator.csproj" />
   <Folder Name="/docs/">
     <File Path="docs/Attributes.md" />
+    <File Path="docs/Benchmarks.md" />
     <File Path="docs/ColumnOrdering.md" />
     <File Path="docs/Diagnostics.md" />
     <File Path="docs/README.md" />
     <File Path="docs/Releasing.md" />
+  </Folder>
+  <Folder Name="/Benchmarks/">
+    <Project Path="benchmarks/ExcelGen.Benchmarks/ExcelGen.Benchmarks.csproj" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="tests/ExcelGen.Generator.Tests/ExcelGen.Generator.Tests.csproj" />
