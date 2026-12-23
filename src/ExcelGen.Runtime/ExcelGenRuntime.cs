@@ -97,6 +97,15 @@ public static partial class ExcelGenRuntime
             SetCellValue(worksheet, row, col, value.GetValueOrDefault());
     }
 
+    public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, TimeSpan value) =>
+        Unwrap(worksheet).WriteTime(row, col, value);
+
+    public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, TimeSpan? value)
+    {
+        if (value.HasValue)
+            SetCellValue(worksheet, row, col, value.GetValueOrDefault());
+    }
+
     /// <summary>
     /// Writes enums and property types without a dedicated overload. Unknown types are written as text.
     /// </summary>
@@ -116,7 +125,7 @@ public static partial class ExcelGenRuntime
             case double number: SetCellValue(worksheet, row, col, number); break;
             case decimal number: SetCellValue(worksheet, row, col, number); break;
             case DateTime date: SetCellValue(worksheet, row, col, date); break;
-            case TimeSpan time: Unwrap(worksheet).WriteTime(row, col, time); break;
+            case TimeSpan time: SetCellValue(worksheet, row, col, time); break;
             default: SetCellValue(worksheet, row, col, Convert.ToString(value, CultureInfo.CurrentCulture)); break;
         }
     }
