@@ -21,7 +21,7 @@ Measured with BenchmarkDotNet 0.15.8 on .NET 10.0.16, Windows 11 and an AMD Ryze
 
 ## Notes
 
-- Times vary by about 5% between runs, so the difference between ExcelGen and SpreadCheetah in this table is within the noise. When both were timed alternately in four separate runs, ExcelGen was 12% to 14% faster with 50,000 rows, and 4% to 21% faster with 1,000 rows.
+- Times vary by about 5% between runs, so the difference between ExcelGen and SpreadCheetah in this table is within the noise. When both are timed in turns with `compare`, ExcelGen takes about 13% less time, with 1,000 as well as 50,000 rows.
 - ExcelGen was measured without `AutoSizeColumns`. Measuring the columns takes extra time, and extra memory for queries.
 - ExcelGen, SpreadCheetah and LargeXlsx use the `Fastest` compression level unless stated otherwise. The other libraries use their own default, which can be slower and give smaller files.
 - EPPlus and NPOI are the last versions with a free licence for any use. Newer versions were not measured.
@@ -30,9 +30,12 @@ Measured with BenchmarkDotNet 0.15.8 on .NET 10.0.16, Windows 11 and an AMD Ryze
 
 ## Running them
 
-Check first that all libraries write the same content, then measure. A full run takes about five minutes.
+Check first that all libraries write the same content, then measure. `compare` times ExcelGen and SpreadCheetah in turns, which shows small differences more reliably. A full run takes about five minutes.
 
 ```powershell
 dotnet run --project benchmarks/ExcelGen.Benchmarks --configuration Release -- verify
+dotnet run --project benchmarks/ExcelGen.Benchmarks --configuration Release -- compare
 dotnet run --project benchmarks/ExcelGen.Benchmarks --configuration Release -- --filter *
 ```
+
+The *Benchmarks* workflow on GitHub does all of this on a GitHub runner. Start it by hand from the Actions tab; the results appear on the page of the run.
