@@ -30,14 +30,14 @@ internal static class ExcelDispatcherEmitter
         ClassDeclaration("ExcelMapper")
             .AddModifiers(Token(SyntaxKind.InternalKeyword), Token(SyntaxKind.StaticKeyword))
             .AddTypeParameterListParameters(TypeParameter("T"))
-            .AddMembers(CreateWriteSheetMethod(types));
+            .AddMembers(CreateDispatchMethod(types));
 
-    private static MethodDeclarationSyntax CreateWriteSheetMethod(IReadOnlyList<ExcelTypeName> types)
+    private static MethodDeclarationSyntax CreateDispatchMethod(IReadOnlyList<ExcelTypeName> types)
     {
         var switchStatement = SwitchStatement(TypeOfExpression(IdentifierName("T")))
             .WithSections(List(CreateSwitchSections(types)));
 
-        return MethodDeclaration(PredefinedType(Token(SyntaxKind.VoidKeyword)), "WriteSheet")
+        return MethodDeclaration(PredefinedType(Token(SyntaxKind.VoidKeyword)), "AddSheet")
             .AddModifiers(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword))
             .AddParameterListParameters(
                 GeneratorHelpers.Parameter("wb", "ExcelWorkbook"),
@@ -71,7 +71,7 @@ internal static class ExcelDispatcherEmitter
         return SwitchSection()
             .AddLabels(label)
             .AddStatements(ParseStatement(
-                $"{type.Name}_ExcelMapper.WriteSheet(wb, sheetName, (IEnumerable<{fullTypeName}>)items); return;"));
+                $"{type.Name}_ExcelMapper.AddSheet(wb, sheetName, (IEnumerable<{fullTypeName}>)items); return;"));
     }
 
     // Internal because every project using the generator emits this class; public copies would make
@@ -91,7 +91,7 @@ internal static class ExcelDispatcherEmitter
                     .AddModifiers(Token(SyntaxKind.ThisKeyword)),
                 GeneratorHelpers.Parameter("sheetName", "string"),
                 GeneratorHelpers.Parameter("items", "IEnumerable<T>"))
-            .WithBody(Block(ParseStatement("ExcelMapper<T>.WriteSheet(wb, sheetName, items);")));
+            .WithBody(Block(ParseStatement("ExcelMapper<T>.AddSheet(wb, sheetName, items);")));
 
     private static ClassDeclarationSyntax CreateConvenienceClass(ExcelTypeName type) =>
         ClassDeclaration($"{type.Name}_ExcelConvenience")
@@ -108,7 +108,7 @@ internal static class ExcelDispatcherEmitter
                     .AddModifiers(Token(SyntaxKind.ThisKeyword)),
                 GeneratorHelpers.Parameter("sheetName", "string"),
                 GeneratorHelpers.Parameter("items", $"IEnumerable<{type.FullName}>"))
-            .WithBody(Block(ParseStatement($"{type.Name}_ExcelMapper.WriteSheet(wb, sheetName, items);")));
+            .WithBody(Block(ParseStatement($"{type.Name}_ExcelMapper.AddSheet(wb, sheetName, items);")));
 
     private static MethodDeclarationSyntax CreateToExcelMethod(ExcelTypeName type)
     {
@@ -124,7 +124,7 @@ internal static class ExcelDispatcherEmitter
                     .WithDefault(EqualsValueClause(LiteralExpression(SyntaxKind.NullLiteralExpression))))
             .WithBody(Block(
                 ParseStatement("var wb = WorkbookFactory.Create();"),
-                ParseStatement($"{type.Name}_ExcelMapper.WriteSheet(wb, sheetName ?? \"{type.Name}\", items);"),
+                ParseStatement($"{type.Name}_ExcelMapper.AddSheet(wb, sheetName ?? \"{type.Name}\", items);"),
                 ParseStatement("return wb;")));
     }
 }

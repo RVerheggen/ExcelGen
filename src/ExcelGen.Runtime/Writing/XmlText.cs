@@ -1,7 +1,8 @@
 using System;
 using System.Globalization;
-using System.IO;
-using System.Text;
+#if NET8_0_OR_GREATER
+using System.Buffers;
+#endif
 
 namespace ExcelGen.Runtime.Writing;
 
@@ -10,54 +11,67 @@ namespace ExcelGen.Runtime.Writing;
 /// </summary>
 internal static class XmlText
 {
-    public static void Write(TextWriter writer, string value)
-    {
-        if (!NeedsEscaping(value))
-        {
-            writer.Write(value);
-            return;
-        }
+#if NET8_0_OR_GREATER
+    private static readonly SearchValues<char> SpecialCharacters = SearchValues.Create(
+        "\0\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\u0009\u000A\u000B\u000C\u000D\u000E\u000F" +
+        "\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001A\u001B\u001C\u001D\u001E\u001F" +
+        "&<>\"_\uFFFE\uFFFF");
+#endif
 
-        for (var index = 0; index < value.Length; index++)
+    public static void Write(Utf8Writer writer, string value)
+    {
+        var start = 0;
+        while (true)
         {
-            var character = value[index];
-            switch (character)
+            var index = IndexOfSpecialCharacter(value, start);
+            if (index < 0)
             {
-                case '&': writer.Write("&amp;"); break;
-                case '<': writer.Write("&lt;"); break;
-                case '>': writer.Write("&gt;"); break;
-                case '"': writer.Write("&quot;"); break;
-                case '\t' or '\n': writer.Write(character); break;
-                // Excel stores line breaks as a single line feed.
-                case '\r' when index + 1 < value.Length && value[index + 1] == '\n': break;
-                case '\r': writer.Write('\n'); break;
-                case '_' when IsEscapeSequence(value, index): writer.Write("_x005F_"); break;
-                case < ' ' or >= '\uFFFE':
-                    writer.Write("_x");
-                    writer.Write(((int)character).ToString("X4", CultureInfo.InvariantCulture));
-                    writer.Write('_');
-                    break;
-                default: writer.Write(character); break;
+                writer.Write(value, start, value.Length - start);
+                return;
             }
+
+            writer.Write(value, start, index - start);
+            WriteSpecialCharacter(writer, value, index);
+            start = index + 1;
         }
     }
 
-    public static string Escape(string value)
+    private static void WriteSpecialCharacter(Utf8Writer writer, string value, int index)
     {
-        using var writer = new StringWriter(new StringBuilder(value.Length), CultureInfo.InvariantCulture);
-        Write(writer, value);
-        return writer.ToString();
-    }
-
-    private static bool NeedsEscaping(string value)
-    {
-        foreach (var character in value)
+        var character = value[index];
+        switch (character)
         {
-            if (character is < ' ' or '&' or '<' or '>' or '"' or '_' or >= '\uFFFE')
-                return true;
+            case '&': writer.Write("&amp;"); break;
+            case '<': writer.Write("&lt;"); break;
+            case '>': writer.Write("&gt;"); break;
+            case '"': writer.Write("&quot;"); break;
+            // Excel stores line breaks as a single line feed.
+            case '\r' when index + 1 < value.Length && value[index + 1] == '\n': break;
+            case '\r': writer.Write("\n"); break;
+            case '_' when IsEscapeSequence(value, index): writer.Write("_x005F_"); break;
+            case '\t' or '\n' or '_': writer.Write(value, index, 1); break;
+            default:
+                writer.Write("_x");
+                writer.Write(((int)character).ToString("X4", CultureInfo.InvariantCulture));
+                writer.Write("_");
+                break;
+        }
+    }
+
+    private static int IndexOfSpecialCharacter(string value, int start)
+    {
+#if NET8_0_OR_GREATER
+        var index = value.AsSpan(start).IndexOfAny(SpecialCharacters);
+        return index < 0 ? -1 : start + index;
+#else
+        for (var index = start; index < value.Length; index++)
+        {
+            if (value[index] is < ' ' or '&' or '<' or '>' or '"' or '_' or >= '\uFFFE')
+                return index;
         }
 
-        return false;
+        return -1;
+#endif
     }
 
     // Literal text that looks like _xHHHH_ would otherwise be decoded by Excel.

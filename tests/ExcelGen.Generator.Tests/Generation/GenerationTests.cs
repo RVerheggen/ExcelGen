@@ -136,6 +136,6 @@ public class GenerationTests
         Assert.Contains("public static void AddSheet<T>", source, StringComparison.Ordinal);
         Assert.Contains("public static ExcelWorkbook ToExcel", source, StringComparison.Ordinal);
         Assert.Contains("sheetName ?? \"Person\"", source, StringComparison.Ordinal);
-        Assert.Contains("Person_ExcelMapper.WriteSheet", source, StringComparison.Ordinal);
+        Assert.Contains("Person_ExcelMapper.AddSheet", source, StringComparison.Ordinal);
     }
 }

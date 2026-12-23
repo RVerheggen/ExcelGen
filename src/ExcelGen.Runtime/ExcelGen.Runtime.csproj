@@ -1,7 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFramework>netstandard2.0</TargetFramework>
+        <!-- .NET 8 and later format numbers without temporary strings. The rest supports .NET Framework. -->
+        <TargetFramework />
+        <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
+        <IsAotCompatible Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0'))">true</IsAotCompatible>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
         <NoWarn>$(NoWarn);CS1591</NoWarn>
         <!-- Only what the code uses, to keep unused code out of the package. -->
@@ -47,8 +50,9 @@
         </ItemGroup>
     </Target>
 
+    <!-- Runs for each target framework, but the package needs the generator only once. -->
     <Target Name="IncludeGeneratorInPackage" DependsOnTargets="ResolveProjectReferences">
-        <ItemGroup>
+        <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
             <TfmSpecificPackageFile Include="@(GeneratorOutput)" PackagePath="analyzers/dotnet/cs" />
         </ItemGroup>
     </Target>

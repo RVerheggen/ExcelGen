@@ -2,13 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
-using System.Text;
 
 namespace ExcelGen.Runtime.Writing;
 
 /// <summary>
-/// The workbook behind <see cref="ExcelGen.Abstractions.ExcelWorkbook"/>. Sheets are kept as finished XML and
-/// combined into an .xlsx package when saving.
+/// The workbook behind <see cref="ExcelGen.Abstractions.ExcelWorkbook"/>. Remembers the added sheets and
+/// writes them one after another when saving, so their size does not affect memory use.
 /// </summary>
 internal sealed class WorkbookPackage
 {
@@ -19,49 +18,50 @@ internal sealed class WorkbookPackage
     private const int MaximumSheetNameLength = 31;
 
     private static readonly char[] InvalidSheetNameCharacters = [':', '\\', '/', '?', '*', '[', ']'];
-    private readonly List<SheetWriter> _sheets = new();
+    private readonly List<SheetSource> _sheets = new();
 
-    public StyleTable Styles { get; } = new();
-
-    public SheetWriter AddSheet(string name)
+    public void AddSheet(SheetSource sheet)
     {
-        ValidateSheetName(name);
-        var sheet = new SheetWriter(name, Styles);
+        ValidateSheetName(sheet.Name);
         _sheets.Add(sheet);
-        return sheet;
     }
 
-    public void Save(Stream stream)
+    public void Save(Stream stream, CompressionLevel compression)
     {
         if (_sheets.Count == 0)
             throw new InvalidOperationException("A workbook needs at least one worksheet.");
 
-        foreach (var sheet in _sheets)
-            sheet.Complete();
-
+        using var writer = new Utf8Writer();
+        var styles = new StyleTable();
         using var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true);
-        WriteEntry(archive, "[Content_Types].xml", WriteContentTypes);
-        WriteEntry(archive, "_rels/.rels", static writer => writer.Write(
+        WriteEntry("[Content_Types].xml", _ => WriteContentTypes(writer));
+        WriteEntry("_rels/.rels", _ => writer.Write(
             $"<Relationships xmlns=\"{PackageNamespace}/relationships\"><Relationship Id=\"rId1\" " +
             $"Type=\"{RelationshipNamespace}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"));
-        WriteEntry(archive, "xl/workbook.xml", WriteWorkbook);
-        WriteEntry(archive, "xl/_rels/workbook.xml.rels", WriteWorkbookRelationships);
-        WriteEntry(archive, "xl/styles.xml", Styles.Write);
+        WriteEntry("xl/workbook.xml", _ => WriteWorkbook(writer));
+        WriteEntry("xl/_rels/workbook.xml.rels", _ => WriteWorkbookRelationships(writer));
         for (var index = 0; index < _sheets.Count; index++)
-            WriteEntry(archive, FormattableString.Invariant($"xl/worksheets/sheet{index + 1}.xml"), _sheets[index].Write);
+        {
+            var sheet = _sheets[index];
+            WriteEntry(
+                FormattableString.Invariant($"xl/worksheets/sheet{index + 1}.xml"),
+                entry => sheet.Write(writer, entry, styles));
+        }
+
+        // Last, because the sheets determine which styles exist.
+        WriteEntry("xl/styles.xml", _ => styles.Write(writer));
+
+        void WriteEntry(string name, Action<Stream> write)
+        {
+            using var entry = archive.CreateEntry(name, compression).Open();
+            writer.SetTarget(entry);
+            writer.Write("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n");
+            write(entry);
+            writer.Flush();
+        }
     }
 
-    private static void WriteEntry(ZipArchive archive, string name, Action<StreamWriter> write)
-    {
-        using var writer = new StreamWriter(
-            // Optimal takes about three times as long for files that are roughly half the size.
-            archive.CreateEntry(name, CompressionLevel.Fastest).Open(),
-            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-        writer.Write("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n");
-        write(writer);
-    }
-
-    private void WriteContentTypes(StreamWriter writer)
+    private void WriteContentTypes(Utf8Writer writer)
     {
         writer.Write($"<Types xmlns=\"{PackageNamespace}/content-types\">");
         writer.Write($"<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>");
@@ -70,36 +70,46 @@ internal sealed class WorkbookPackage
         writer.Write($"<Override PartName=\"/xl/styles.xml\" ContentType=\"{ContentTypePrefix}.styles+xml\"/>");
         for (var index = 1; index <= _sheets.Count; index++)
         {
-            writer.Write(FormattableString.Invariant(
-                $"<Override PartName=\"/xl/worksheets/sheet{index}.xml\" ContentType=\"{ContentTypePrefix}.worksheet+xml\"/>"));
+            writer.Write("<Override PartName=\"/xl/worksheets/sheet");
+            writer.Write(index);
+            writer.Write($".xml\" ContentType=\"{ContentTypePrefix}.worksheet+xml\"/>");
         }
 
         writer.Write("</Types>");
     }
 
-    private void WriteWorkbook(StreamWriter writer)
+    private void WriteWorkbook(Utf8Writer writer)
     {
         writer.Write($"<workbook xmlns=\"{MainNamespace}\" xmlns:r=\"{RelationshipNamespace}\"><sheets>");
         for (var index = 0; index < _sheets.Count; index++)
         {
-            writer.Write(FormattableString.Invariant(
-                $"<sheet name=\"{XmlText.Escape(_sheets[index].Name)}\" sheetId=\"{index + 1}\" r:id=\"rId{index + 1}\"/>"));
+            writer.Write("<sheet name=\"");
+            XmlText.Write(writer, _sheets[index].Name);
+            writer.Write("\" sheetId=\"");
+            writer.Write(index + 1);
+            writer.Write("\" r:id=\"rId");
+            writer.Write(index + 1);
+            writer.Write("\"/>");
         }
 
         writer.Write("</sheets></workbook>");
     }
 
-    private void WriteWorkbookRelationships(StreamWriter writer)
+    private void WriteWorkbookRelationships(Utf8Writer writer)
     {
         writer.Write($"<Relationships xmlns=\"{PackageNamespace}/relationships\">");
         for (var index = 1; index <= _sheets.Count; index++)
         {
-            writer.Write(FormattableString.Invariant(
-                $"<Relationship Id=\"rId{index}\" Type=\"{RelationshipNamespace}/worksheet\" Target=\"worksheets/sheet{index}.xml\"/>"));
+            writer.Write("<Relationship Id=\"rId");
+            writer.Write(index);
+            writer.Write($"\" Type=\"{RelationshipNamespace}/worksheet\" Target=\"worksheets/sheet");
+            writer.Write(index);
+            writer.Write(".xml\"/>");
         }
 
-        writer.Write(FormattableString.Invariant(
-            $"<Relationship Id=\"rId{_sheets.Count + 1}\" Type=\"{RelationshipNamespace}/styles\" Target=\"styles.xml\"/></Relationships>"));
+        writer.Write("<Relationship Id=\"rId");
+        writer.Write(_sheets.Count + 1);
+        writer.Write($"\" Type=\"{RelationshipNamespace}/styles\" Target=\"styles.xml\"/></Relationships>");
     }
 
     private void ValidateSheetName(string name)

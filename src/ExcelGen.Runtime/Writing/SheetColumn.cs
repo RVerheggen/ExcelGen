@@ -4,7 +4,7 @@ using ExcelGen.Abstractions;
 namespace ExcelGen.Runtime.Writing;
 
 /// <summary>
-/// Settings of one column, plus the style indexes its cells use once writing has started.
+/// Settings of one column, plus the cell starts it uses once writing has started.
 /// </summary>
 internal sealed class SheetColumn
 {
@@ -15,14 +15,7 @@ internal sealed class SheetColumn
     private NumberFormatMeasurer? _measurer;
     private FontMetrics? _dataFont;
     private FontMetrics? _headerFont;
-    private double _widestPixels;
 
-    public SheetColumn(int index)
-    {
-        Name = GetName(index);
-    }
-
-    public string Name { get; }
     public string? Format { get; set; }
     public ExcelHorizontalAlignment Horizontal { get; set; } = ExcelHorizontalAlignment.General;
     public ExcelVerticalAlignment Vertical { get; set; } = ExcelVerticalAlignment.Bottom;
@@ -32,13 +25,15 @@ internal sealed class SheetColumn
 
     public FontStyle Font { get; private set; }
     public int Style { get; private set; }
-    public int HeaderStyle { get; private set; }
-    public int DateStyle { get; private set; }
-    public int DateTimeStyle { get; private set; }
-    public int TimeStyle { get; private set; }
+
+    public CellStart Header { get; private set; } = CellStart.Get(0);
+    public CellStart Data { get; private set; } = CellStart.Get(0);
+    public CellStart Date { get; private set; } = CellStart.Get(0);
+    public CellStart DateTime { get; private set; } = CellStart.Get(0);
+    public CellStart Time { get; private set; } = CellStart.Get(0);
 
     /// <summary>The width in pixels that fits the measured cells, or zero when nothing was measured.</summary>
-    public double WidestPixels => _widestPixels;
+    public double WidestPixels { get; set; }
 
     public void ResolveStyles(CellStyle sheetStyle, string? headerFill, StyleTable styles)
     {
@@ -53,32 +48,34 @@ internal sealed class SheetColumn
         Font = style.Font;
         Style = styles.GetIndex(style);
         // The number format is meant for data; one with a text section could alter or hide the header.
-        HeaderStyle = styles.GetIndex(style with { Font = style.Font with { Bold = true }, Fill = headerFill, Format = null });
-        DateStyle = GetDefaultFormatStyle(style, ShortDateFormat, styles);
-        DateTimeStyle = GetDefaultFormatStyle(style, ShortDateTimeFormat, styles);
-        TimeStyle = GetDefaultFormatStyle(style, ElapsedTimeFormat, styles);
+        Header = CellStart.Get(styles.GetIndex(style with { Font = style.Font with { Bold = true }, Fill = headerFill, Format = null }));
+        Data = CellStart.Get(Style);
+        Date = GetDefaultFormat(style, ShortDateFormat, styles);
+        DateTime = GetDefaultFormat(style, ShortDateTimeFormat, styles);
+        Time = GetDefaultFormat(style, ElapsedTimeFormat, styles);
     }
 
     public void MeasureText(string text, bool isHeader) =>
         AddWidth((isHeader ? HeaderFont : DataFont).Measure(text));
 
-    public void MeasureNumber(double value, string text) =>
-        AddWidth(Measurer.Measure(value, text));
+    // The text of the number is the last thing the writer wrote.
+    public void MeasureNumber(double value, Utf8Writer writer, int length) =>
+        AddWidth(Measurer.Measure(value, writer, length));
 
     // Dates without a format are shown in the reader's regional format, so assume the longest common one.
-    public void MeasureDate(double value, string text, string defaultSample) =>
-        AddWidth(Format == null ? DataFont.Measure(defaultSample) : Measurer.Measure(value, text));
+    public void MeasureDate(double value, Utf8Writer writer, int length, string defaultSample) =>
+        AddWidth(Format == null ? DataFont.Measure(defaultSample) : Measurer.Measure(value, writer, length));
 
     private FontMetrics DataFont => _dataFont ??= new FontMetrics(Font);
     private FontMetrics HeaderFont => _headerFont ??= new FontMetrics(Font with { Bold = true });
     private NumberFormatMeasurer Measurer => _measurer ??= new NumberFormatMeasurer(Format, DataFont);
 
-    private void AddWidth(double pixels) => _widestPixels = Math.Max(_widestPixels, pixels);
+    private void AddWidth(double pixels) => WidestPixels = Math.Max(WidestPixels, pixels);
 
-    private int GetDefaultFormatStyle(CellStyle style, int builtInFormat, StyleTable styles) =>
-        Format == null ? styles.GetIndex(style with { BuiltInFormat = builtInFormat }) : Style;
+    private CellStart GetDefaultFormat(CellStyle style, int builtInFormat, StyleTable styles) =>
+        Format == null ? CellStart.Get(styles.GetIndex(style with { BuiltInFormat = builtInFormat })) : Data;
 
-    private static string GetName(int index)
+    public static string GetName(int index)
     {
         var name = string.Empty;
         for (; index > 0; index = (index - 1) / 26)

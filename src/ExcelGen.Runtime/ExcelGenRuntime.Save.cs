@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using ExcelGen.Abstractions;
 
 namespace ExcelGen.Runtime;
@@ -9,33 +10,55 @@ public static partial class ExcelGenRuntime
     extension(ExcelWorkbook workbook)
     {
         /// <summary>
-        /// Saves the workbook as an .xlsx file, replacing any existing file.
+        /// Saves the workbook as an .xlsx file, replacing any existing file. If exporting fails, the existing file stays as it was.
         /// </summary>
-        public void SaveAs(string path)
+        /// <param name="path">The file to create.</param>
+        /// <param name="compression">Use <see cref="CompressionLevel.Optimal"/> for smaller files that take longer to write.</param>
+        public void SaveAs(string path, CompressionLevel compression = CompressionLevel.Fastest)
         {
-            using var stream = File.Create(path);
-            workbook.SaveTo(stream);
+            var fullPath = Path.GetFullPath(path);
+            var temporaryPath = $"{fullPath}.{Guid.NewGuid():N}.tmp";
+            try
+            {
+                using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write))
+                    workbook.SaveTo(stream, compression);
+
+#if NET8_0_OR_GREATER
+                File.Move(temporaryPath, fullPath, overwrite: true);
+#else
+                File.Delete(fullPath);
+                File.Move(temporaryPath, fullPath);
+#endif
+            }
+            catch
+            {
+                File.Delete(temporaryPath);
+                throw;
+            }
         }
 
         /// <summary>
         /// Returns the workbook as the bytes of an .xlsx file.
         /// </summary>
-        public byte[] ToByteArray()
+        /// <param name="compression">Use <see cref="CompressionLevel.Optimal"/> for smaller files that take longer to write.</param>
+        public byte[] ToByteArray(CompressionLevel compression = CompressionLevel.Fastest)
         {
             using var stream = new MemoryStream();
-            workbook.SaveTo(stream);
+            workbook.SaveTo(stream, compression);
             return stream.ToArray();
         }
 
         /// <summary>
         /// Writes the workbook to a stream as an .xlsx file. The stream does not need to be seekable and stays open.
         /// </summary>
-        public void SaveTo(Stream stream)
+        /// <param name="stream">The stream to write to.</param>
+        /// <param name="compression">Use <see cref="CompressionLevel.Optimal"/> for smaller files that take longer to write.</param>
+        public void SaveTo(Stream stream, CompressionLevel compression = CompressionLevel.Fastest)
         {
             if (stream is null)
                 throw new ArgumentNullException(nameof(stream));
 
-            WorkbookFactory.Unwrap(workbook).Save(stream);
+            WorkbookFactory.Unwrap(workbook).Save(stream, compression);
         }
     }
 }

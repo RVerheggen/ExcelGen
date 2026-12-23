@@ -4,7 +4,8 @@ ExcelGen is a C# source generator that turns annotated classes and records into 
 
 - No reflection, and compatible with trimming and Native AOT
 - Writes .xlsx files directly, without other packages
-- Low memory use, also for large exports
+- Low memory use: rows are written straight to the file
+- Optional stronger compression for smaller files
 - Mistakes in the configuration show up as compiler errors and warnings
 
 ```csharp
@@ -32,6 +33,8 @@ workbook.AddSheet("People", people);
 workbook.AddSheet("Books", books);
 workbook.SaveTo(stream);
 ```
+
+Your data is read when you save, so keep a database connection open until then. For smaller files that take longer to write, pass `CompressionLevel.Optimal` when saving.
 
 ## Requirements
 

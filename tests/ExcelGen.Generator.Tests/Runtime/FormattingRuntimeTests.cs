@@ -9,15 +9,15 @@ public class FormattingRuntimeTests
     [Fact]
     public void Worksheet_and_column_styles_apply_to_written_and_empty_cells()
     {
-        var workbook = WorkbookFactory.Create();
-        var worksheet = ExcelGenRuntime.EnsureWorksheet(workbook, "People");
-
-        ExcelGenRuntime.SetWorksheetWrapText(worksheet, WrapText.Wrap);
-        ExcelGenRuntime.SetColumnWrapText(worksheet, 1, WrapText.None);
-        ExcelGenRuntime.SetColumnHorizontalAlignment(worksheet, 1, ExcelHorizontalAlignment.CenterContinuous);
-        ExcelGenRuntime.SetColumnVerticalAlignment(worksheet, 1, ExcelVerticalAlignment.Distributed);
-        ExcelGenRuntime.SetCellValue(worksheet, 1, 1, "Written");
-        ExcelGenRuntime.SetCellValue(worksheet, 1, 2, "Worksheet default");
+        var workbook = ExcelFile.Create("People", worksheet =>
+        {
+            ExcelGenRuntime.SetWorksheetWrapText(worksheet, WrapText.Wrap);
+            ExcelGenRuntime.SetColumnWrapText(worksheet, 1, WrapText.None);
+            ExcelGenRuntime.SetColumnHorizontalAlignment(worksheet, 1, ExcelHorizontalAlignment.CenterContinuous);
+            ExcelGenRuntime.SetColumnVerticalAlignment(worksheet, 1, ExcelVerticalAlignment.Distributed);
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 1, "Written");
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 2, "Worksheet default");
+        });
 
         using var reopened = Open(workbook);
         var sheet = reopened.Worksheet("People");
@@ -35,12 +35,12 @@ public class FormattingRuntimeTests
     [Fact]
     public void Column_number_format_applies_to_cells_written_later()
     {
-        var workbook = WorkbookFactory.Create();
-        var worksheet = ExcelGenRuntime.EnsureWorksheet(workbook, "People");
-
-        ExcelGenRuntime.SetColumnNumberFormat(worksheet, 1, "dd-MM-yyyy");
-        ExcelGenRuntime.SetHeaderCell(worksheet, 1, 1, "BirthDate");
-        ExcelGenRuntime.SetCellValue(worksheet, 2, 1, new DateTime(1985, 1, 2));
+        var workbook = ExcelFile.Create("People", worksheet =>
+        {
+            ExcelGenRuntime.SetColumnNumberFormat(worksheet, 1, "dd-MM-yyyy");
+            ExcelGenRuntime.SetHeaderCell(worksheet, 1, 1, "BirthDate");
+            ExcelGenRuntime.SetCellValue(worksheet, 2, 1, new DateTime(1985, 1, 2));
+        });
 
         using var reopened = Open(workbook);
         var sheet = reopened.Worksheet("People");
@@ -55,15 +55,15 @@ public class FormattingRuntimeTests
     [Fact]
     public void Visibility_and_explicit_width_are_preserved_after_auto_sizing()
     {
-        var workbook = WorkbookFactory.Create();
-        var worksheet = ExcelGenRuntime.EnsureWorksheet(workbook, "People");
-
-        ExcelGenRuntime.EnableColumnAutoSize(worksheet);
-        ExcelGenRuntime.SetColumnWidth(worksheet, 1, 27.5);
-        ExcelGenRuntime.SetColumnHidden(worksheet, 1, true);
-        ExcelGenRuntime.SetColumnHidden(worksheet, 2, true);
-        ExcelGenRuntime.SetColumnHidden(worksheet, 2, false);
-        ExcelGenRuntime.SetCellValue(worksheet, 1, 1, "Content wide enough to auto-size");
+        var workbook = ExcelFile.Create("People", worksheet =>
+        {
+            ExcelGenRuntime.EnableColumnAutoSize(worksheet);
+            ExcelGenRuntime.SetColumnWidth(worksheet, 1, 27.5);
+            ExcelGenRuntime.SetColumnHidden(worksheet, 1, true);
+            ExcelGenRuntime.SetColumnHidden(worksheet, 2, true);
+            ExcelGenRuntime.SetColumnHidden(worksheet, 2, false);
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 1, "Content wide enough to auto-size");
+        });
 
         using var reopened = Open(workbook);
         var sheet = reopened.Worksheet("People");
@@ -76,17 +76,22 @@ public class FormattingRuntimeTests
     [Fact]
     public void Runtime_rejects_invalid_formatting_values()
     {
-        var workbook = WorkbookFactory.Create();
-        var worksheet = ExcelGenRuntime.EnsureWorksheet(workbook, "People");
+        var workbook = ExcelFile.Create("People", worksheet =>
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                ExcelGenRuntime.SetWorksheetWrapText(worksheet, (WrapText)2));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                ExcelGenRuntime.SetColumnWrapText(worksheet, 1, (WrapText)2));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                ExcelGenRuntime.SetColumnHorizontalAlignment(worksheet, 1, (ExcelHorizontalAlignment)8));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                ExcelGenRuntime.SetColumnVerticalAlignment(worksheet, 1, (ExcelVerticalAlignment)5));
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 1, "checked");
+        });
 
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            ExcelGenRuntime.SetWorksheetWrapText(worksheet, (WrapText)2));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            ExcelGenRuntime.SetColumnWrapText(worksheet, 1, (WrapText)2));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            ExcelGenRuntime.SetColumnHorizontalAlignment(worksheet, 1, (ExcelHorizontalAlignment)8));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            ExcelGenRuntime.SetColumnVerticalAlignment(worksheet, 1, (ExcelVerticalAlignment)5));
+        // The sheet is written on save, so make sure the checks above have run.
+        using var reopened = Open(workbook);
+        Assert.Equal("checked", reopened.Worksheet("People").Cell(1, 1).GetString());
     }
 
     private static XLWorkbook Open(ExcelWorkbook workbook) => ExcelFile.Open(workbook);

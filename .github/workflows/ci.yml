@@ -25,6 +25,8 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet build ExcelGen.slnx --configuration Release
       - run: dotnet test --solution ExcelGen.slnx --configuration Release --no-build
+      - name: Test the build for older frameworks
+        run: dotnet run --project tests/ExcelGen.Generator.Tests --configuration Release -p:TestedRuntime=netstandard2.0
       - name: Pack
         run: dotnet pack src/ExcelGen.Runtime --configuration Release --output artifacts ${VERSION:+-p:Version="$VERSION"}
         env:

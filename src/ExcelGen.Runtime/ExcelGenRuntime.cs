@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using ExcelGen.Abstractions;
 using ExcelGen.Runtime.Writing;
@@ -11,12 +12,20 @@ namespace ExcelGen.Runtime;
 /// </summary>
 public static partial class ExcelGenRuntime
 {
-    public static ExcelWorksheet EnsureWorksheet(ExcelWorkbook workbook, string name)
+    /// <summary>
+    /// Adds a sheet. The items are read and written each time the workbook is saved, not before.
+    /// </summary>
+    public static void AddSheet<T>(
+        ExcelWorkbook workbook,
+        string name,
+        IEnumerable<T> items,
+        Action<ExcelWorksheet, IEnumerable<T>> write)
     {
         if (workbook == null) throw new ArgumentNullException(nameof(workbook));
-        if (string.IsNullOrEmpty(name)) throw new ArgumentException("Sheet name required", nameof(name));
+        if (items == null) throw new ArgumentNullException(nameof(items));
+        if (write == null) throw new ArgumentNullException(nameof(write));
 
-        return new ExcelWorksheet(WorkbookFactory.Unwrap(workbook).AddSheet(name));
+        WorkbookFactory.Unwrap(workbook).AddSheet(new SheetSource<T>(name, items, write));
     }
 
     public static void SetHeaderCell(ExcelWorksheet worksheet, int row, int col, string text) =>
@@ -38,7 +47,7 @@ public static partial class ExcelGenRuntime
     }
 
     public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, long value) =>
-        Unwrap(worksheet).WriteNumber(row, col, value, value.ToString(CultureInfo.InvariantCulture));
+        Unwrap(worksheet).WriteNumber(row, col, value);
 
     public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, long? value)
     {
@@ -49,7 +58,7 @@ public static partial class ExcelGenRuntime
     public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, float value)
     {
         EnsureFinite(value);
-        Unwrap(worksheet).WriteNumber(row, col, value, value.ToString("R", CultureInfo.InvariantCulture));
+        Unwrap(worksheet).WriteNumber(row, col, value);
     }
 
     public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, float? value)
@@ -61,7 +70,7 @@ public static partial class ExcelGenRuntime
     public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, double value)
     {
         EnsureFinite(value);
-        Unwrap(worksheet).WriteNumber(row, col, value, value.ToString("R", CultureInfo.InvariantCulture));
+        Unwrap(worksheet).WriteNumber(row, col, value);
     }
 
     public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, double? value)
@@ -71,7 +80,7 @@ public static partial class ExcelGenRuntime
     }
 
     public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, decimal value) =>
-        Unwrap(worksheet).WriteNumber(row, col, (double)value, value.ToString(CultureInfo.InvariantCulture));
+        Unwrap(worksheet).WriteNumber(row, col, value);
 
     public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, decimal? value)
     {

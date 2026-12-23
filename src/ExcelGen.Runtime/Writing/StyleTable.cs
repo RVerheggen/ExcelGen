@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using ExcelGen.Abstractions;
 
 namespace ExcelGen.Runtime.Writing;
@@ -12,11 +11,13 @@ internal sealed class StyleTable
 {
     // Excel reserves the number format IDs below this one for built-in formats.
     private const int FirstCustomFormatId = 164;
+    private const int InitialCapacity = 8;
 
-    private readonly IndexedSet<CellStyle> _styles = new();
-    private readonly IndexedSet<FontStyle> _fonts = new();
-    private readonly IndexedSet<string> _fills = new();
-    private readonly IndexedSet<string> _formats = new();
+    private readonly Dictionary<CellStyle, int> _indexes = new(InitialCapacity);
+    private readonly List<CellStyle> _styles = new(InitialCapacity);
+    private readonly List<FontStyle> _fonts = new();
+    private readonly List<string> _fills = new();
+    private readonly List<string> _formats = new();
 
     public StyleTable()
     {
@@ -26,15 +27,22 @@ internal sealed class StyleTable
 
     public int GetIndex(CellStyle style)
     {
-        _fonts.Add(style.Font);
+        if (_indexes.TryGetValue(style, out var index))
+            return index;
+
+        AddIfMissing(_fonts, style.Font);
         if (style.Fill != null)
-            _fills.Add(style.Fill);
+            AddIfMissing(_fills, style.Fill);
         if (style.Format != null)
-            _formats.Add(style.Format);
-        return _styles.Add(style);
+            AddIfMissing(_formats, style.Format);
+
+        index = _styles.Count;
+        _indexes.Add(style, index);
+        _styles.Add(style);
+        return index;
     }
 
-    public void Write(TextWriter writer)
+    public void Write(Utf8Writer writer)
     {
         writer.Write($"<styleSheet xmlns=\"{WorkbookPackage.MainNamespace}\">");
         WriteNumberFormats(writer);
@@ -42,48 +50,62 @@ internal sealed class StyleTable
         WriteFills(writer);
         writer.Write("<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>");
         writer.Write("<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>");
-        writer.Write(FormattableString.Invariant($"<cellXfs count=\"{_styles.Items.Count}\">"));
-        foreach (var style in _styles.Items)
+        writer.Write("<cellXfs count=\"");
+        writer.Write(_styles.Count);
+        writer.Write("\">");
+        foreach (var style in _styles)
             WriteStyle(writer, style);
         writer.Write("</cellXfs>");
         writer.Write("<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>");
         writer.Write("</styleSheet>");
     }
 
-    private void WriteNumberFormats(TextWriter writer)
+    private void WriteNumberFormats(Utf8Writer writer)
     {
-        if (_formats.Items.Count == 0)
+        if (_formats.Count == 0)
             return;
 
-        writer.Write(FormattableString.Invariant($"<numFmts count=\"{_formats.Items.Count}\">"));
-        for (var index = 0; index < _formats.Items.Count; index++)
+        writer.Write("<numFmts count=\"");
+        writer.Write(_formats.Count);
+        writer.Write("\">");
+        for (var index = 0; index < _formats.Count; index++)
         {
-            writer.Write(FormattableString.Invariant(
-                $"<numFmt numFmtId=\"{FirstCustomFormatId + index}\" formatCode=\"{XmlText.Escape(_formats.Items[index])}\"/>"));
+            writer.Write("<numFmt numFmtId=\"");
+            writer.Write(FirstCustomFormatId + index);
+            writer.Write("\" formatCode=\"");
+            XmlText.Write(writer, _formats[index]);
+            writer.Write("\"/>");
         }
 
         writer.Write("</numFmts>");
     }
 
-    private void WriteFonts(TextWriter writer)
+    private void WriteFonts(Utf8Writer writer)
     {
-        writer.Write(FormattableString.Invariant($"<fonts count=\"{_fonts.Items.Count}\">"));
-        foreach (var font in _fonts.Items)
+        writer.Write("<fonts count=\"");
+        writer.Write(_fonts.Count);
+        writer.Write("\">");
+        foreach (var font in _fonts)
         {
             writer.Write(font.Bold ? "<font><b/>" : "<font>");
-            writer.Write(FormattableString.Invariant(
-                $"<sz val=\"{font.Size}\"/><name val=\"{XmlText.Escape(font.Name)}\"/></font>"));
+            writer.Write("<sz val=\"");
+            writer.Write(font.Size);
+            writer.Write("\"/><name val=\"");
+            XmlText.Write(writer, font.Name);
+            writer.Write("\"/></font>");
         }
 
         writer.Write("</fonts>");
     }
 
-    private void WriteFills(TextWriter writer)
+    private void WriteFills(Utf8Writer writer)
     {
         // Excel always treats the first two fills as "none" and "gray125".
-        writer.Write(FormattableString.Invariant($"<fills count=\"{_fills.Items.Count + 2}\">"));
+        writer.Write("<fills count=\"");
+        writer.Write(_fills.Count + 2);
+        writer.Write("\">");
         writer.Write("<fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill>");
-        foreach (var fill in _fills.Items)
+        foreach (var fill in _fills)
         {
             writer.Write(
                 $"<fill><patternFill patternType=\"solid\"><fgColor rgb=\"{fill}\"/><bgColor indexed=\"64\"/></patternFill></fill>");
@@ -92,16 +114,25 @@ internal sealed class StyleTable
         writer.Write("</fills>");
     }
 
-    private void WriteStyle(TextWriter writer, CellStyle style)
+    private void WriteStyle(Utf8Writer writer, CellStyle style)
     {
         var format = style.Format == null
             ? style.BuiltInFormat
             : FirstCustomFormatId + _formats.IndexOf(style.Format);
         var fill = style.Fill == null ? 0 : _fills.IndexOf(style.Fill) + 2;
-        writer.Write(FormattableString.Invariant(
-            $"<xf numFmtId=\"{format}\" fontId=\"{_fonts.IndexOf(style.Font)}\" fillId=\"{fill}\" borderId=\"0\" xfId=\"0\""));
+        writer.Write("<xf numFmtId=\"");
+        writer.Write(format);
+        writer.Write("\" fontId=\"");
+        writer.Write(_fonts.IndexOf(style.Font));
+        writer.Write("\" fillId=\"");
+        writer.Write(fill);
+        writer.Write("\" borderId=\"0\" xfId=\"0\"");
         writer.Write(" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyAlignment=\"1\"><alignment");
-        writer.Write($" horizontal=\"{GetName(style.Horizontal)}\" vertical=\"{GetName(style.Vertical)}\"");
+        writer.Write(" horizontal=\"");
+        writer.Write(GetName(style.Horizontal));
+        writer.Write("\" vertical=\"");
+        writer.Write(GetName(style.Vertical));
+        writer.Write("\"");
         writer.Write(style.Wrap ? " wrapText=\"1\"/></xf>" : "/></xf>");
     }
 
@@ -128,25 +159,9 @@ internal sealed class StyleTable
         _ => throw new ArgumentOutOfRangeException(nameof(alignment), alignment, "Unsupported vertical alignment")
     };
 
-    private sealed class IndexedSet<T>
-        where T : notnull
+    private static void AddIfMissing<T>(List<T> items, T item)
     {
-        private readonly Dictionary<T, int> _indexes = new();
-        private readonly List<T> _items = new();
-
-        public IReadOnlyList<T> Items => _items;
-
-        public int IndexOf(T item) => _indexes[item];
-
-        public int Add(T item)
-        {
-            if (_indexes.TryGetValue(item, out var index))
-                return index;
-
-            index = _items.Count;
-            _indexes.Add(item, index);
-            _items.Add(item);
-            return index;
-        }
+        if (!items.Contains(item))
+            items.Add(item);
     }
 }

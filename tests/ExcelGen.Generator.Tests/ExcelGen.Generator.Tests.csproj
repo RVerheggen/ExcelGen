@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <TestedRuntime Condition="'$(TestedRuntime)' == ''">net8.0</TestedRuntime>
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
   </PropertyGroup>
 
@@ -18,6 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\ExcelGen.Abstractions\ExcelGen.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\ExcelGen.Generator\ExcelGen.Generator.csproj" />
-    <ProjectReference Include="..\..\src\ExcelGen.Runtime\ExcelGen.Runtime.csproj" />
+    <!-- Use -p:TestedRuntime=netstandard2.0 to test the build for older frameworks. -->
+    <ProjectReference Include="..\..\src\ExcelGen.Runtime\ExcelGen.Runtime.csproj" SetTargetFramework="TargetFramework=$(TestedRuntime)" />
   </ItemGroup>
 </Project>

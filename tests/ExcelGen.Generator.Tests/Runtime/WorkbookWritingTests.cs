@@ -31,17 +31,16 @@ public class WorkbookWritingTests
         Assert.Equal("a\nb\nc", WriteAndReadText("a\r\nb\rc"));
     }
 
-    // Decodes the text like Excel does; ClosedXML does not decode _xHHHH_ in inline strings and changes line breaks.
+    // Decodes the text like Excel does; ClosedXML does not decode _xHHHH_ here and changes line breaks.
     private static string WriteAndReadText(string text)
     {
-        var workbook = WorkbookFactory.Create();
-        ExcelGenRuntime.SetCellValue(ExcelGenRuntime.EnsureWorksheet(workbook, "Data"), 1, 1, text);
+        var workbook = ExcelFile.Create("Data", worksheet => ExcelGenRuntime.SetCellValue(worksheet, 1, 1, text));
         using var file = ExcelFile.Open(workbook);
         Assert.Equal(XLDataType.Text, file.Worksheet(1).Cell(1, 1).DataType);
 
         var sheet = XDocument.Parse(ReadEntry(workbook, "xl/worksheets/sheet1.xml"));
         return Regex.Replace(
-            sheet.Descendants().Single(static element => element.Name.LocalName == "t").Value,
+            sheet.Descendants().Single(static element => element.Name.LocalName is "t" or "v").Value,
             "_x([0-9A-Fa-f]{4})_",
             static match => ((char)Convert.ToInt32(match.Groups[1].Value, 16)).ToString(),
             RegexOptions.None,
@@ -93,9 +92,9 @@ public class WorkbookWritingTests
     [InlineData("2020-01-02T12:00:00", 43832.5, 22)]
     public void Dates_use_excel_serial_numbers_and_a_default_format(string date, double serial, int format)
     {
-        var workbook = WorkbookFactory.Create();
-        var worksheet = ExcelGenRuntime.EnsureWorksheet(workbook, "Data");
-        ExcelGenRuntime.SetCellValue(worksheet, 1, 1, DateTime.Parse(date, CultureInfo.InvariantCulture));
+        var workbook = ExcelFile.Create(
+            "Data",
+            worksheet => ExcelGenRuntime.SetCellValue(worksheet, 1, 1, DateTime.Parse(date, CultureInfo.InvariantCulture)));
 
         using var file = ExcelFile.Open(workbook);
         Assert.Equal(format, file.Worksheet(1).Cell(1, 1).Style.NumberFormat.NumberFormatId);
@@ -199,12 +198,13 @@ public class WorkbookWritingTests
     [Fact]
     public void Workbook_can_be_saved_again_after_adding_a_sheet()
     {
-        var workbook = WorkbookFactory.Create();
-        ExcelGenRuntime.SetCellValue(ExcelGenRuntime.EnsureWorksheet(workbook, "First"), 1, 1, "1");
+        var workbook = ExcelFile.Create("First", worksheet => ExcelGenRuntime.SetCellValue(worksheet, 1, 1, "1"));
         using var before = ExcelFile.Open(workbook);
-        var second = ExcelGenRuntime.EnsureWorksheet(workbook, "A&B <x>");
-        ExcelGenRuntime.SetDefaultFont(second, "Arial", 14);
-        ExcelGenRuntime.SetCellValue(second, 1, 1, "2");
+        ExcelFile.AddSheet(workbook, "A&B <x>", worksheet =>
+        {
+            ExcelGenRuntime.SetDefaultFont(worksheet, "Arial", 14);
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 1, "2");
+        });
         using var after = ExcelFile.Open(workbook);
 
         Assert.Single(before.Worksheets);
@@ -216,8 +216,7 @@ public class WorkbookWritingTests
     [Fact]
     public void Saves_to_a_non_seekable_stream_and_leaves_it_open()
     {
-        var workbook = WorkbookFactory.Create();
-        ExcelGenRuntime.SetCellValue(ExcelGenRuntime.EnsureWorksheet(workbook, "Data"), 1, 1, "x");
+        var workbook = ExcelFile.Create("Data", worksheet => ExcelGenRuntime.SetCellValue(worksheet, 1, 1, "x"));
         using var inner = new MemoryStream();
         using var stream = new WriteOnlyStream(inner);
 
@@ -235,50 +234,53 @@ public class WorkbookWritingTests
     [InlineData("DATA")]
     public void Rejects_invalid_or_duplicate_sheet_names(string name)
     {
-        var workbook = WorkbookFactory.Create();
-        ExcelGenRuntime.EnsureWorksheet(workbook, "Data");
+        var workbook = ExcelFile.Create("Data", static _ => { });
 
-        Assert.Throws<ArgumentException>(() => ExcelGenRuntime.EnsureWorksheet(workbook, name));
+        Assert.Throws<ArgumentException>(() => ExcelFile.AddSheet(workbook, name, static _ => { }));
     }
 
     [Fact]
     public void Rejects_content_excel_cannot_store()
     {
-        var workbook = WorkbookFactory.Create();
-        Assert.Throws<InvalidOperationException>(() => workbook.ToByteArray());
+        Assert.Throws<InvalidOperationException>(() => WorkbookFactory.Create().ToByteArray());
 
-        var worksheet = ExcelGenRuntime.EnsureWorksheet(workbook, "Data");
-        Assert.Throws<ArgumentException>(() => ExcelGenRuntime.SetCellValue(worksheet, 1, 1, double.NaN));
-        Assert.Throws<ArgumentException>(() => ExcelGenRuntime.SetCellValue(worksheet, 1, 1, new string('x', 32768)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => ExcelGenRuntime.SetCellValue(worksheet, 1, 16385, "x"));
-        Assert.Throws<InvalidOperationException>(() => ExcelGenRuntime.SetCellValue(worksheet, 1048577, 1, "x"));
+        AssertRejects<ArgumentException>(worksheet => ExcelGenRuntime.SetCellValue(worksheet, 1, 1, double.NaN));
+        AssertRejects<ArgumentException>(worksheet => ExcelGenRuntime.SetCellValue(worksheet, 1, 1, new string('x', 32768)));
+        AssertRejects<ArgumentOutOfRangeException>(worksheet => ExcelGenRuntime.SetCellValue(worksheet, 1, 16385, "x"));
+        AssertRejects<InvalidOperationException>(worksheet => ExcelGenRuntime.SetCellValue(worksheet, 1048577, 1, "x"));
     }
 
     [Fact]
     public void Rejects_out_of_order_use()
     {
-        var workbook = WorkbookFactory.Create();
-        var worksheet = ExcelGenRuntime.EnsureWorksheet(workbook, "Data");
-        ExcelGenRuntime.SetCellValue(worksheet, 2, 2, "x");
+        ExcelWorksheet? saved = null;
+        var workbook = ExcelFile.Create("Data", worksheet =>
+        {
+            saved = worksheet;
+            ExcelGenRuntime.SetCellValue(worksheet, 2, 2, "x");
 
-        Assert.Throws<InvalidOperationException>(() => ExcelGenRuntime.SetCellValue(worksheet, 1, 1, "x"));
-        Assert.Throws<InvalidOperationException>(() => ExcelGenRuntime.SetCellValue(worksheet, 2, 2, "x"));
-        Assert.Throws<InvalidOperationException>(() => ExcelGenRuntime.SetColumnWidth(worksheet, 1, 10));
+            Assert.Throws<InvalidOperationException>(() => ExcelGenRuntime.SetCellValue(worksheet, 1, 1, "x"));
+            Assert.Throws<InvalidOperationException>(() => ExcelGenRuntime.SetCellValue(worksheet, 2, 2, "x"));
+            Assert.Throws<InvalidOperationException>(() => ExcelGenRuntime.SetColumnWidth(worksheet, 1, 10));
+        });
+
         workbook.ToByteArray();
-        Assert.Throws<InvalidOperationException>(() => ExcelGenRuntime.SetCellValue(worksheet, 3, 1, "x"));
+        Assert.Throws<InvalidOperationException>(() => ExcelGenRuntime.SetCellValue(saved!, 2, 3, "x"));
+        Assert.Throws<InvalidOperationException>(() => ExcelGenRuntime.SetCellValue(saved!, 3, 1, "x"));
     }
 
     [Fact]
-    public void Small_gaps_are_filled_and_cells_after_large_gaps_have_a_reference()
+    public void Small_gaps_are_filled_and_large_gaps_use_a_reference()
     {
-        var workbook = WorkbookFactory.Create();
-        var worksheet = ExcelGenRuntime.EnsureWorksheet(workbook, "Data");
-        foreach (var (row, column) in new[] { (1, 1), (1, 2), (1, 4), (1, 300), (1, 301), (3, 2) })
-            ExcelGenRuntime.SetCellValue(worksheet, row, column, $"{row}-{column}");
+        var workbook = ExcelFile.Create("Data", worksheet =>
+        {
+            foreach (var (row, column) in new[] { (1, 1), (1, 2), (1, 4), (1, 300), (1, 301), (3, 2) })
+                ExcelGenRuntime.SetCellValue(worksheet, row, column, $"{row}-{column}");
+        });
 
         var sheet = XDocument.Parse(ReadEntry(workbook, "xl/worksheets/sheet1.xml"));
         Assert.Equal(
-            [("", "1-1"), ("", "1-2"), ("", ""), ("", "1-4"), ("KN1", "1-300"), ("", "1-301"), ("", ""), ("", "3-2")],
+            [("", "1-1"), ("", "1-2"), ("", ""), ("", "1-4"), ("KM1", ""), ("", "1-300"), ("", "1-301"), ("", ""), ("", "3-2")],
             sheet.Descendants()
                 .Where(static element => element.Name.LocalName == "c")
                 .Select(static cell => ((string?)cell.Attribute("r") ?? "", cell.Value)));
@@ -289,12 +291,18 @@ public class WorkbookWritingTests
             file.Worksheet(1).CellsUsed().Select(static cell => $"{cell.Address}={cell.GetText()}"));
     }
 
-    private static XLWorkbook Write(Action<ExcelWorksheet> write)
+    [Fact]
+    public void Long_text_with_surrogates_is_not_damaged_at_buffer_boundaries()
     {
-        var workbook = WorkbookFactory.Create();
-        write(ExcelGenRuntime.EnsureWorksheet(workbook, "Data"));
-        return ExcelFile.Open(workbook);
+        var text = "x" + string.Concat(Enumerable.Repeat("\uD83D\uDE00", 16_383));
+        Assert.Equal(text, WriteAndReadText(text));
     }
+
+    private static XLWorkbook Write(Action<ExcelWorksheet> write) => ExcelFile.Open(ExcelFile.Create("Data", write));
+
+    private static void AssertRejects<TException>(Action<ExcelWorksheet> write)
+        where TException : Exception =>
+        Assert.Throws<TException>(() => ExcelFile.Create("Data", write).ToByteArray());
 
     private static string ReadEntry(ExcelWorkbook workbook, string name)
     {

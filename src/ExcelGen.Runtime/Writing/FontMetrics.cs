@@ -77,6 +77,23 @@ internal sealed class FontMetrics
         return Math.Max(widest, current);
     }
 
+    /// <summary>
+    /// Measures a number in pixels.
+    /// </summary>
+    public double Measure(byte[] number, int start, int count)
+    {
+        var width = 0d;
+        for (var index = start; index < start + count; index++)
+        {
+            var character = (char)number[index];
+            width += character is >= '0' and <= '9' || _isMonospaced
+                ? _digitPixels
+                : GetWidth(character) * _textPixelsPerUnit;
+        }
+
+        return width;
+    }
+
     private static int GetWidth(char character) => character switch
     {
         < ' ' => 0,

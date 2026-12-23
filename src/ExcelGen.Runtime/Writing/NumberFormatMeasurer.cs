@@ -83,10 +83,10 @@ internal sealed class NumberFormatMeasurer
         _literalWidth = _font.Measure(literals.ToString()) + (_isDate ? _decimals * _digitWidth : 0);
     }
 
-    public double Measure(double value, string text)
+    public double Measure(double value, Utf8Writer writer, int length)
     {
         if (_isGeneral)
-            return _font.Measure(text.Length > MaximumGeneralLength ? text.Substring(0, MaximumGeneralLength) : text);
+            return writer.MeasureLast(length, MaximumGeneralLength, _font);
         if (_isDate)
             return _literalWidth;
 

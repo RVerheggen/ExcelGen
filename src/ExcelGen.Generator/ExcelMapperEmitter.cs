@@ -31,6 +31,7 @@ internal static class ExcelMapperEmitter
         ClassDeclaration($"{model.Type.Name}_ExcelMapper")
             .AddModifiers(Token(SyntaxKind.InternalKeyword), Token(SyntaxKind.StaticKeyword))
             .AddMembers(
+                CreateAddSheetMethod(model),
                 CreateWriteSheetMethod(model),
                 CreateWriteHeaderMethod(model),
                 CreateWriteRowMethod(model),
@@ -44,12 +45,17 @@ internal static class ExcelMapperEmitter
                 .Select(CreateGetEnumNameMethod)
                 .ToArray());
 
+    private static MethodDeclarationSyntax CreateAddSheetMethod(ExcelModel model) =>
+        GeneratorHelpers.VoidMethod(
+            "AddSheet",
+            [ParseStatement("ExcelGenRuntime.AddSheet(wb, sheetName, items, WriteSheet);")],
+            GeneratorHelpers.Parameter("wb", "ExcelWorkbook"),
+            GeneratorHelpers.Parameter("sheetName", "string"),
+            GeneratorHelpers.Parameter("items", $"IEnumerable<{model.Type.FullName}>"));
+
     private static MethodDeclarationSyntax CreateWriteSheetMethod(ExcelModel model)
     {
-        var statements = new List<StatementSyntax>
-        {
-            ParseStatement("var ws = ExcelGenRuntime.EnsureWorksheet(wb, sheetName);")
-        };
+        var statements = new List<StatementSyntax>();
 
         // The runtime writes cells straight to the file format, so all settings must come before the first cell.
         AddFontStatement(model, statements);
@@ -63,13 +69,11 @@ internal static class ExcelMapperEmitter
         statements.Add(ParseStatement("int row = 2;"));
         statements.Add(ParseStatement("foreach (var it in items) { WriteRow(ws, row++, it); }"));
 
-        return MethodDeclaration(PredefinedType(Token(SyntaxKind.VoidKeyword)), "WriteSheet")
-            .AddModifiers(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword))
-            .AddParameterListParameters(
-                GeneratorHelpers.Parameter("wb", "ExcelWorkbook"),
-                GeneratorHelpers.Parameter("sheetName", "string"),
-                GeneratorHelpers.Parameter("items", $"IEnumerable<{model.Type.FullName}>") )
-            .WithBody(Block(statements));
+        return GeneratorHelpers.VoidMethod(
+            "WriteSheet",
+            statements,
+            GeneratorHelpers.Parameter("ws", "ExcelWorksheet"),
+            GeneratorHelpers.Parameter("items", $"IEnumerable<{model.Type.FullName}>"));
     }
 
     private static void AddFontStatement(ExcelModel model, ICollection<StatementSyntax> statements)

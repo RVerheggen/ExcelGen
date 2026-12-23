@@ -14,7 +14,7 @@ using var archive = new ZipArchive(stream);
 using var reader = new StreamReader(archive.GetEntry("xl/worksheets/sheet2.xml")!.Open());
 var sheet = reader.ReadToEnd();
 
-foreach (var expected in new[] { "<v>7</v>", ">Product name</t>", ">Widget</t>", ">Friday</t>", "<v>43832</v>" })
+foreach (var expected in new[] { "<v>7</v>", ">Product name<", ">Widget<", ">Friday<", "<v>43832</v>" })
 {
     if (!sheet.Contains(expected, StringComparison.Ordinal))
     {
