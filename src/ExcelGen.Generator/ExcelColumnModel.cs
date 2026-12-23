@@ -7,7 +7,7 @@ internal sealed record ExcelColumnModel(
     int ExcelIndex,
     string PropertyName,
     string ColumnName,
-    bool IsSupportedType,
+    bool HasCellValueOverload,
     ExcelEnumModel? Enum,
     string? Format,
     string? Width,

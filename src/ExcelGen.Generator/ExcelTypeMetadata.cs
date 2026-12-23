@@ -50,6 +50,20 @@ internal static class ExcelTypeMetadata
                type.TypeKind == TypeKind.Enum;
     }
 
+    /// <summary>
+    /// Whether the runtime can write the type without boxing it. TimeSpan can be written, but is not officially supported.
+    /// </summary>
+    public static bool HasCellValueOverload(ITypeSymbol type)
+    {
+        if (IsSupportedType(type))
+            return true;
+
+        if (TryGetNullableUnderlyingType(type, out var underlyingType))
+            type = underlyingType!;
+
+        return type is { Name: "TimeSpan", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } };
+    }
+
     public static bool TryGetNullableUnderlyingType(ITypeSymbol type, out ITypeSymbol? underlyingType)
     {
         if (type is INamedTypeSymbol named &&

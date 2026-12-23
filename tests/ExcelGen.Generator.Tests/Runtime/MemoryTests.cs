@@ -1,13 +1,15 @@
 using System.Reflection;
+using System.Runtime.Loader;
 using System.Runtime.Versioning;
+using ExcelGen.Abstractions;
 using ExcelGen.Runtime;
 
 namespace ExcelGen.Generator.Tests;
 
 public sealed class MemoryTests
 {
-    // These exports allocate 10 to 13 KB. The margin allows for differences between .NET versions.
-    private const long MaximumBytes = 16 * 1024;
+    // These exports allocate 10 to 14 KB. The margin allows for differences between .NET versions.
+    private const long MaximumBytes = 20 * 1024;
 
     [Theory]
     [InlineData(false)]
@@ -19,54 +21,74 @@ public sealed class MemoryTests
             framework.StartsWith(".NETStandard", StringComparison.Ordinal),
             "The build for older frameworks needs temporary text for numbers and dates.");
 
-        var few = MeasureExport(rows: 100, autoSize);
-        var many = MeasureExport(rows: 10_000, autoSize);
+        var export = CreateExport(autoSize);
 
-        Assert.True(few <= MaximumBytes, $"100 rows allocated {few:N0} bytes, the maximum is {MaximumBytes:N0}");
-        Assert.True(many <= MaximumBytes, $"10,000 rows allocated {many:N0} bytes, the maximum is {MaximumBytes:N0}");
+        foreach (var rows in new[] { 100, 10_000 })
+        {
+            var allocated = Measure(export(rows));
+            Assert.True(allocated <= MaximumBytes, $"{rows:N0} rows allocated {allocated:N0} bytes, the maximum is {MaximumBytes:N0}");
+        }
     }
 
-    private static long MeasureExport(int rows, bool autoSize)
+    private static long Measure(Func<ExcelWorkbook> export)
     {
-        var items = Enumerable.Range(1, rows).ToArray();
-        var date = new DateTime(2024, 1, 1);
-
         // The first exports also allocate things that are kept for later ones, so use the lowest of a few.
         var lowest = long.MaxValue;
         for (var attempt = 0; attempt < 5; attempt++)
         {
             var before = GC.GetAllocatedBytesForCurrentThread();
-            Export();
+            export().SaveTo(Stream.Null);
             lowest = Math.Min(lowest, GC.GetAllocatedBytesForCurrentThread() - before);
         }
 
         return lowest;
+    }
 
-        void Export()
-        {
-            var workbook = WorkbookFactory.Create();
-            ExcelGenRuntime.AddSheet(workbook, "Data", items, (worksheet, values) =>
+    /// <summary>Compiles generated code, so it is measured the same way as in a real project.</summary>
+    private static Func<int, Func<ExcelWorkbook>> CreateExport(bool autoSize)
+    {
+        var result = GeneratorTestHarness.Run($$"""
+            using System;
+            using System.Linq;
+            using ExcelGen.Abstractions;
+            using ExcelGen.Runtime;
+            namespace Demo;
+            [ExcelClass(AutoSizeColumns = {{(autoSize ? "true" : "false")}})] public class Row
             {
-                if (autoSize)
-                    ExcelGenRuntime.EnableColumnAutoSize(worksheet);
-
-                ExcelGenRuntime.SetColumnNumberFormat(worksheet, 6, "dd-MM-yyyy");
-                ExcelGenRuntime.SetHeaderCell(worksheet, 1, 1, "Header");
-                var row = 2;
-                foreach (var value in values)
+                [ExcelColumn] public string Text { get; set; } = "";
+                [ExcelColumn] public int Number { get; set; }
+                [ExcelColumn] public decimal? Price { get; set; }
+                [ExcelColumn] public double Weight { get; set; }
+                [ExcelColumn] public bool Paid { get; set; }
+                [ExcelColumn(Format = "dd-MM-yyyy")] public DateTime Date { get; set; }
+                [ExcelColumn] public DateTime? Moment { get; set; }
+                [ExcelColumn] public DayOfWeek Day { get; set; }
+                [ExcelColumn] public DayOfWeek? OptionalDay { get; set; }
+                [ExcelColumn] public TimeSpan Duration { get; set; }
+                [ExcelColumn] public TimeSpan? OptionalDuration { get; set; }
+            }
+            public static class Export
+            {
+                public static Func<ExcelWorkbook> Create(int count)
                 {
-                    ExcelGenRuntime.SetCellValue(worksheet, row, 1, "Text & more");
-                    ExcelGenRuntime.SetCellValue(worksheet, row, 2, value);
-                    ExcelGenRuntime.SetCellValue(worksheet, row, 3, value * 1.25m);
-                    ExcelGenRuntime.SetCellValue(worksheet, row, 4, value / 3d);
-                    ExcelGenRuntime.SetCellValue(worksheet, row, 5, value % 2 == 0);
-                    ExcelGenRuntime.SetCellValue(worksheet, row, 6, date.AddDays(value % 1000));
-                    ExcelGenRuntime.SetCellValue(worksheet, row, 7, date.AddMinutes(value));
-                    ExcelGenRuntime.SetCellValue(worksheet, row, 8, TimeSpan.FromMinutes(value));
-                    row++;
+                    var rows = Enumerable.Range(1, count).Select(i => new Row
+                    {
+                        Text = "Text & more", Number = i, Price = i * 1.25m, Weight = i / 3d, Paid = i % 2 == 0,
+                        Date = new DateTime(2024, 1, 1).AddDays(i % 1000), Moment = new DateTime(2024, 1, 1).AddMinutes(i),
+                        Day = (DayOfWeek)(i % 7), OptionalDay = i % 2 == 0 ? DayOfWeek.Friday : null,
+                        Duration = TimeSpan.FromMinutes(i), OptionalDuration = i % 2 == 0 ? TimeSpan.FromHours(1) : null,
+                    }).ToList();
+                    return () => rows.ToExcel();
                 }
-            });
-            workbook.SaveTo(Stream.Null);
-        }
+            }
+            """);
+
+        using var assembly = new MemoryStream();
+        Assert.True(result.UpdatedCompilation.Emit(assembly, cancellationToken: TestContext.Current.CancellationToken).Success);
+        assembly.Position = 0;
+        return new AssemblyLoadContext("Memory").LoadFromStream(assembly)
+            .GetType("Demo.Export")!
+            .GetMethod("Create")!
+            .CreateDelegate<Func<int, Func<ExcelWorkbook>>>();
     }
 }

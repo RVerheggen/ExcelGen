@@ -134,11 +134,11 @@ internal static class ExcelMapperEmitter
         var statements = new List<StatementSyntax>();
         foreach (var column in model.Columns)
         {
-            // Unsupported types could otherwise convert implicitly to an unintended overload, such as char to long.
+            // Types without their own overload could otherwise convert implicitly to an unintended overload, such as char to long.
             var value = column switch
             {
                 { Enum: not null } => $"GetEnumName(item.{column.PropertyName})",
-                { IsSupportedType: false } => $"(object?)item.{column.PropertyName}",
+                { HasCellValueOverload: false } => $"(object?)item.{column.PropertyName}",
                 _ => $"item.{column.PropertyName}"
             };
             statements.Add(ParseStatement($"ExcelGenRuntime.SetCellValue(ws, rowIndex, {column.ExcelIndex}, {value});"));
