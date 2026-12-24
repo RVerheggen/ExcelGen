@@ -46,14 +46,14 @@ Exporting 50,000 rows with 10 columns:
 
 | Library | Time | Memory allocated |
 |---|---:|---:|
-| **ExcelGen** | **34 ms** | **0.009 MB** |
-| SpreadCheetah | 35 ms | 0.011 MB |
-| LargeXlsx | 47 ms | 0.1 MB |
-| MiniExcel | 110 ms | 181 MB |
-| Open XML SDK (streaming) | 300 ms | 188 MB |
-| EPPlus 4 | 628 ms | 206 MB |
-| ClosedXML | 706 ms | 494 MB |
-| NPOI | 1,332 ms | 687 MB |
+| **ExcelGen** | **29 ms** | **0.009 MB** |
+| SpreadCheetah | 33 ms | 0.011 MB |
+| LargeXlsx | 36 ms | 0.1 MB |
+| MiniExcel | 103 ms | 181 MB |
+| Open XML SDK (streaming) | 296 ms | 188 MB |
+| EPPlus 4 | 586 ms | 206 MB |
+| ClosedXML | 648 ms | 494 MB |
+| NPOI | 1,159 ms | 687 MB |
 
 Most of these libraries can do more than create files from lists of objects, which is all ExcelGen does. See the [benchmark page](https://github.com/RVerheggen/ExcelGen/blob/master/docs/Benchmarks.md) for versions, file sizes and other details.
 

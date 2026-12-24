@@ -92,16 +92,16 @@ Exporting 50,000 rows with 10 columns:
 
 | Library | Time | Memory allocated |
 |---|---:|---:|
-| **ExcelGen** | **34 ms** | **0.009 MB** |
-| SpreadCheetah | 35 ms | 0.011 MB |
-| LargeXlsx | 47 ms | 0.1 MB |
-| MiniExcel | 110 ms | 181 MB |
-| Open XML SDK (streaming) | 300 ms | 188 MB |
-| EPPlus 4 | 628 ms | 206 MB |
-| ClosedXML | 706 ms | 494 MB |
-| NPOI | 1,332 ms | 687 MB |
+| **ExcelGen** | **29 ms** | **0.009 MB** |
+| SpreadCheetah | 33 ms | 0.011 MB |
+| LargeXlsx | 36 ms | 0.1 MB |
+| MiniExcel | 103 ms | 181 MB |
+| Open XML SDK (streaming) | 296 ms | 188 MB |
+| EPPlus 4 | 586 ms | 206 MB |
+| ClosedXML | 648 ms | 494 MB |
+| NPOI | 1,159 ms | 687 MB |
 
-Measured on .NET 10 with an AMD Ryzen 7 9800X3D. See [Benchmarks](docs/Benchmarks.md) for versions, file sizes, the difference with SpreadCheetah, and how to run them yourself.
+Measured on .NET 10 with an AMD Ryzen 7 9800X3D. See [Benchmarks](docs/Benchmarks.md) for versions, file sizes, stronger compression, and how to run them yourself.
 
 Keep in mind that these libraries have different goals. ExcelGen only creates files from lists of objects. Most of the others can do things that ExcelGen cannot, such as writing formulas and images or reading existing files.
 
@@ -128,6 +128,8 @@ Several projects in a solution can use ExcelGen and reference each other. Each m
 - Saving twice reads the data twice.
 
 **Automatic sizing needs to see all rows first.** With `AutoSizeColumns`, lists and other collections are read twice per save: once to measure the columns and once to write them. Queries are read only once, so their sheet is kept in memory until all columns are measured.
+
+**Some programs may not import the files.** ExcelGen leaves out the optional position of each cell, such as `A1`, which makes files smaller and faster to write. Excel and common .NET and Python libraries read them correctly, but Microsoft Access reportedly does not. We have not tested Access ourselves.
 
 **A failed export leaves your old file alone.** `SaveAs` replaces an existing file only when the new one is complete.
 

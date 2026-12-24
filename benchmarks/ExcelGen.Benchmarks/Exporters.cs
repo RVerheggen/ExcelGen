@@ -40,7 +40,8 @@ internal static class Exporters
 
     public static void LargeXlsx(List<Order> orders, Stream stream, XlsxCompressionLevel level)
     {
-        using var writer = new XlsxWriter(stream, level);
+        // Cell references are optional. The fastest libraries leave them out, so do that here too.
+        using var writer = new XlsxWriter(stream, level, requireCellReferences: false);
         var header = XlsxStyle.Default.With(XlsxFont.Default.WithBold());
         var date = XlsxStyle.Default.With(new XlsxNumberFormat(Order.DateFormat));
         writer.BeginWorksheet("Orders").BeginRow();
