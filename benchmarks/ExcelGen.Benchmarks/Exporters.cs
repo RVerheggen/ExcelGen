@@ -210,6 +210,12 @@ internal static class Exporters
 
     private static void Npoi(IWorkbook workbook, List<Order> orders, Stream stream)
     {
+        if (OperatingSystem.IsLinux())
+        {
+            // NPOI measures text with its default font, Calibri. Without it, NPOI takes any font, even one it cannot read.
+            workbook.GetFontAt(0).FontName = "DejaVu Sans";
+        }
+
         var sheet = workbook.CreateSheet("Orders");
         var font = workbook.CreateFont();
         font.IsBold = true;

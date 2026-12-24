@@ -18,6 +18,8 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+      - name: Install the font that NPOI uses
+        run: sudo apt-get update && sudo apt-get install --yes fonts-dejavu-core
       - run: dotnet build benchmarks/ExcelGen.Benchmarks --configuration Release
       - name: Check that all libraries write the same content
         run: dotnet "$BENCHMARKS" verify
