@@ -4,6 +4,7 @@
 
 Turn annotated classes into fast, strongly typed Excel exports. ExcelGen is a C# source generator, so the export code is written while you compile and nothing is looked up at runtime.
 
+[![NuGet](https://img.shields.io/nuget/vpre/ExcelGen?logo=nuget)](https://www.nuget.org/packages/ExcelGen)
 [![CI](https://github.com/RVerheggen/ExcelGen/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/RVerheggen/ExcelGen/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -36,11 +37,11 @@ people.ToExcel().SaveAs("people.xlsx");
 
 ## Installation
 
-> **Planned:** the package is not published on nuget.org yet. Until then, create it with `dotnet pack src/ExcelGen.Runtime --output artifacts`.
-
 ```shell
-dotnet add package ExcelGen
+dotnet add package ExcelGen --prerelease
 ```
+
+ExcelGen is in preview, so names and behavior can still change before version 1.0.
 
 You need the .NET 8 SDK or later, or Visual Studio 2022 version 17.3 or later. Projects can target .NET 8 or later, or anything else that supports .NET Standard 2.0. The build for .NET 8 and later uses the least memory.
 
