@@ -5,7 +5,7 @@
     <File Path="docs/Benchmarks.md" />
     <File Path="docs/ColumnOrdering.md" />
     <File Path="docs/Diagnostics.md" />
-    <File Path="docs/README.md" />
+    <File Path="README.md" />
     <File Path="docs/Releasing.md" />
   </Folder>
   <Folder Name="/Benchmarks/">
