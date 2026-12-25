@@ -13,10 +13,10 @@ internal static class ExcelDispatcherEmitter
     // Excel does not accept longer names.
     private const int MaximumSheetNameLength = 31;
 
-    public static string Emit(IReadOnlyList<ExcelTypeName> types, bool supportsNullable)
+    public static string Emit(IReadOnlyList<ExcelTypeName> types, bool supportsNullable, bool seesOtherExtensions)
     {
         var namespaceDeclaration = NamespaceDeclaration(ParseName("ExcelGen.Runtime"))
-            .AddMembers(CreateMapperClass(types), CreateExtensionsClass())
+            .AddMembers(CreateMapperClass(types), CreateExtensionsClass(seesOtherExtensions))
             .AddMembers(types.Select(type => CreateConvenienceClass(type, supportsNullable ? "?" : string.Empty)).ToArray());
 
         return CompilationUnit()
@@ -56,12 +56,14 @@ internal static class ExcelDispatcherEmitter
 
     // Internal because every project using the generator emits this class; public copies would make
     // AddSheet calls ambiguous when one such project references another.
-    private static ClassDeclarationSyntax CreateExtensionsClass() =>
+    private static ClassDeclarationSyntax CreateExtensionsClass(bool seesOtherExtensions) =>
         ClassDeclaration("ExcelGenExtensions")
             .AddModifiers(Token(SyntaxKind.InternalKeyword), Token(SyntaxKind.StaticKeyword))
-            .AddMembers(CreateGenericAddSheetMethod());
+            .AddMembers(CreateGenericAddSheetMethod(seesOtherExtensions));
 
-    private static MethodDeclarationSyntax CreateGenericAddSheetMethod() =>
+    // When a referenced project shares its internals, its method is visible too. The compiler prefers a normal
+    // parameter over an "in" parameter, so leaving out "in" makes this project's own method win.
+    private static MethodDeclarationSyntax CreateGenericAddSheetMethod(bool seesOtherExtensions) =>
         MethodDeclaration(PredefinedType(Token(SyntaxKind.VoidKeyword)), "AddSheet")
             .AddModifiers(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword))
             .AddTypeParameterListParameters(TypeParameter("T"))
@@ -69,7 +71,8 @@ internal static class ExcelDispatcherEmitter
                 Parameter(Identifier("wb"))
                     .WithType(ParseTypeName("ExcelWorkbook"))
                     .AddModifiers(Token(SyntaxKind.ThisKeyword)),
-                GeneratorHelpers.Parameter("sheetName", "string"),
+                GeneratorHelpers.Parameter("sheetName", "string")
+                    .WithModifiers(seesOtherExtensions ? TokenList() : TokenList(Token(SyntaxKind.InKeyword))),
                 GeneratorHelpers.Parameter("items", "IEnumerable<T>"))
             .WithBody(Block(ParseStatement("ExcelMapper<T>.AddSheet(wb, sheetName, items);")));
 

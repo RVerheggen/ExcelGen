@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace ExcelGen.Runtime.Writing;
 
@@ -46,6 +48,19 @@ internal sealed class ChunkedBuffer : Stream
     {
         for (var index = 0; index < _chunks.Count; index++)
             destination.Write(_chunks[index], 0, index == _chunks.Count - 1 ? _usedInLastChunk : ChunkSize);
+    }
+
+    public async Task WriteToAsync(Stream destination, CancellationToken cancellationToken)
+    {
+        for (var index = 0; index < _chunks.Count; index++)
+        {
+            var length = index == _chunks.Count - 1 ? _usedInLastChunk : ChunkSize;
+#if NET8_0_OR_GREATER
+            await destination.WriteAsync(_chunks[index].AsMemory(0, length), cancellationToken).ConfigureAwait(false);
+#else
+            await destination.WriteAsync(_chunks[index], 0, length, cancellationToken).ConfigureAwait(false);
+#endif
+        }
     }
 
     public override void Flush()

@@ -81,20 +81,24 @@ See [Attributes](docs/Attributes.md) for all options and supported property type
 
 ```csharp
 workbook.SaveTo(stream);             // any writable stream
-var bytes = workbook.ToByteArray();  // for example, to return from a web API
+var bytes = workbook.ToByteArray();
 
 // Takes longer to write. CompressionLevel is in System.IO.Compression.
 workbook.SaveAs("library.xlsx", CompressionLevel.Optimal);
 ```
 
-In ASP.NET Core, use `ToByteArray` instead of saving to `Response.Body`, which does not allow synchronous writing by default:
+In ASP.NET Core, use `SaveToAsync` for the response, which does not allow synchronous writing by default:
 
 ```csharp
-app.MapGet("/people", () => Results.File(
-    people.ToExcel().ToByteArray(),
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    "people.xlsx"));
+app.MapGet("/people", async (HttpResponse response) =>
+{
+    response.ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    response.Headers.ContentDisposition = "attachment; filename=people.xlsx";
+    await people.ToExcel().SaveToAsync(response.Body);
+});
 ```
+
+`SaveToAsync` keeps the finished file in memory until it has been sent, so it needs more memory than `SaveTo`. If the export fails, nothing has been sent yet.
 
 ## Benchmarks
 
@@ -128,8 +132,6 @@ public static void WriteRow(ExcelWorksheet ws, int rowIndex, Person item)
 ```
 
 Several projects in a solution can use ExcelGen and reference each other. Each model gets its own public `ToExcel` and `AddSheet` extension methods, so models from a referenced project can be exported directly. The generic `AddSheet<T>` method is internal to each project and handles models declared in that project and classes derived from them.
-
-If a project shares its internals through `InternalsVisibleTo`, calling `AddSheet` from your own generic method is ambiguous. Call `ExcelGenExtensions.AddSheet(workbook, "People", items)` there, which uses the one of your own project.
 
 ## Good to know
 

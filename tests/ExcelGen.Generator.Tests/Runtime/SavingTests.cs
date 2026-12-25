@@ -156,4 +156,83 @@ public sealed class SavingTests : IDisposable
 
         Assert.Equal([path], Directory.GetFiles(_folder));
     }
+
+    [Fact]
+    public async Task Saving_asynchronously_never_writes_synchronously()
+    {
+        var workbook = WorkbookFactory.Create();
+        // Random text hardly compresses, so the file needs several buffers.
+        var random = new Random(1);
+        AddSheet(workbook, "Data", Enumerable.Range(0, 20_000).Select(_ => random.NextInt64().ToString("X")).ToList());
+        await using var stream = new AsyncOnlyStream();
+
+        await workbook.SaveToAsync(stream, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(stream.CanWrite);
+        Assert.True(stream.Content.Length > 100_000);
+        using var file = new ClosedXML.Excel.XLWorkbook(new MemoryStream(stream.Content.ToArray()));
+        Assert.Equal(20_000, file.Worksheet(1).LastRowUsed()!.RowNumber());
+    }
+
+    [Fact]
+    public async Task A_failed_or_cancelled_asynchronous_export_writes_nothing()
+    {
+        await using var stream = new AsyncOnlyStream();
+        var failing = ExcelFile.Create("Data", static _ => throw new InvalidOperationException("Database gone"));
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => failing.SaveToAsync(stream, cancellationToken: TestContext.Current.CancellationToken));
+
+        var workbook = ExcelFile.Create("Data", static _ => { });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => workbook.SaveToAsync(stream, cancellationToken: new CancellationToken(canceled: true)));
+
+        Assert.Equal(0, stream.Content.Length);
+    }
+
+    [Fact]
+    public void The_existing_file_is_kept_when_the_new_one_cannot_be_moved()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Other systems can move files that are in use.");
+        var path = Path.Combine(_folder, "report.xlsx");
+        File.WriteAllText(path, "old");
+
+        // Like a virus scanner that is still reading the new file.
+        FileStream? scanner = null;
+        var workbook = ExcelFile.Create("Data", _ => scanner = new FileStream(
+            Directory.GetFiles(_folder, "*.tmp").Single(), FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+        try
+        {
+            Assert.ThrowsAny<Exception>(() => workbook.SaveAs(path));
+            Assert.NotNull(scanner);
+        }
+        finally
+        {
+            scanner?.Dispose();
+        }
+
+        Assert.Equal("old", File.ReadAllText(path));
+    }
+
+    /// <summary>Refuses synchronous writing, like the response body in ASP.NET Core.</summary>
+    private sealed class AsyncOnlyStream : Stream
+    {
+        public MemoryStream Content { get; } = new();
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            Content.WriteAsync(buffer, offset, count, cancellationToken);
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
+            Content.WriteAsync(buffer, cancellationToken);
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new InvalidOperationException("Synchronous operations are disallowed.");
+        public override void Flush() => throw new InvalidOperationException("Synchronous operations are disallowed.");
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+    }
 }

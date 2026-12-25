@@ -1,3 +1,6 @@
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
 namespace ExcelGen.Generator.Tests;
 
 public class MultiProjectGenerationTests
@@ -75,5 +78,40 @@ public class MultiProjectGenerationTests
             """);
 
         result.Compiles();
+    }
+
+    [Theory]
+    [InlineData(LanguageVersion.CSharp7_3)]
+    [InlineData(LanguageVersion.Preview)]
+    public void Generic_methods_use_the_projects_own_AddSheet_when_internals_are_shared(
+        LanguageVersion languageVersion)
+    {
+        var library = GeneratorTestHarness.Run(
+            LibrarySource.Replace(
+                "namespace Lib;",
+                "[assembly: System.Runtime.CompilerServices.InternalsVisibleTo(\"App\")] namespace Lib;",
+                StringComparison.Ordinal),
+            "Lib");
+
+        var app = GeneratorTestHarness.Run("""
+            using System.Collections.Generic;
+            using ExcelGen.Abstractions;
+            using ExcelGen.Runtime;
+            namespace App
+            {
+                [ExcelClass] public class Book { [ExcelColumn] public int Id { get; set; } }
+                public static class Export
+                {
+                    public static void Run<T>(ExcelWorkbook workbook, List<T> items) => workbook.AddSheet("Items", items);
+                }
+            }
+            """, languageVersion, "App", library.ToReference());
+
+        app.Compiles();
+        var call = app.OriginalCompilation.SyntaxTrees.Single().GetRoot(TestContext.Current.CancellationToken).DescendantNodes()
+            .OfType<InvocationExpressionSyntax>()
+            .Single();
+        var model = app.UpdatedCompilation.GetSemanticModel(call.SyntaxTree);
+        Assert.Equal("App", model.GetSymbolInfo(call, TestContext.Current.CancellationToken).Symbol!.ContainingAssembly.Name);
     }
 }

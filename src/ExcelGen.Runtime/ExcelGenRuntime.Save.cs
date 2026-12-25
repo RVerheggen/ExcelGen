@@ -1,7 +1,10 @@
 using System;
 using System.IO;
 using System.IO.Compression;
+using System.Threading;
+using System.Threading.Tasks;
 using ExcelGen.Abstractions;
+using ExcelGen.Runtime.Writing;
 
 namespace ExcelGen.Runtime;
 
@@ -53,7 +56,7 @@ public static partial class ExcelGenRuntime
 
         /// <summary>
         /// Writes the workbook to a stream as an .xlsx file. The stream does not need to be seekable and stays open.
-        /// Writing is synchronous, which ASP.NET Core does not allow for its response body by default; use ToByteArray there.
+        /// Writing is synchronous, which ASP.NET Core does not allow for its response body by default; use SaveToAsync there.
         /// </summary>
         /// <param name="stream">The stream to write to.</param>
         /// <param name="compression">Use <see cref="CompressionLevel.Optimal"/> for smaller files that take longer to write.</param>
@@ -63,6 +66,28 @@ public static partial class ExcelGenRuntime
                 throw new ArgumentNullException(nameof(stream));
 
             WorkbookFactory.Unwrap(workbook).Save(stream, compression);
+        }
+
+        /// <summary>
+        /// Writes the workbook to a stream without blocking on it, such as the response body in ASP.NET Core. The stream stays open.
+        /// Your data is still read synchronously, and the finished file is kept in memory until it has been written.
+        /// If exporting fails, nothing is written to the stream.
+        /// </summary>
+        /// <param name="stream">The stream to write to.</param>
+        /// <param name="compression">Use <see cref="CompressionLevel.Optimal"/> for smaller files that take longer to write.</param>
+        /// <param name="cancellationToken">Stops writing to the stream.</param>
+        public async Task SaveToAsync(
+            Stream stream,
+            CompressionLevel compression = CompressionLevel.Fastest,
+            CancellationToken cancellationToken = default)
+        {
+            if (stream is null)
+                throw new ArgumentNullException(nameof(stream));
+
+            cancellationToken.ThrowIfCancellationRequested();
+            var file = new ChunkedBuffer();
+            workbook.SaveTo(file, compression);
+            await file.WriteToAsync(stream, cancellationToken).ConfigureAwait(false);
         }
     }
 }
