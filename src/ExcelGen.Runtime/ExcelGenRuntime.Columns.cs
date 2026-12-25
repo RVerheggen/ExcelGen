@@ -1,5 +1,6 @@
 using System;
 using ExcelGen.Abstractions;
+using ExcelGen.Runtime.Writing;
 
 namespace ExcelGen.Runtime;
 
@@ -62,6 +63,14 @@ public static partial class ExcelGenRuntime
     /// </summary>
     public static void SetColumnWidth(ExcelWorksheet worksheet, int col, double widthInCharUnits) =>
         Unwrap(worksheet).ConfigureColumn(col).Width = widthInCharUnits;
+
+    /// <summary>
+    /// Make a column wide enough to show dates or elapsed times, because Excel shows #### when they do not fit.
+    /// Has no effect on columns with an explicit width or on worksheets with automatic sizing.
+    /// </summary>
+    public static void ReserveDateWidth(ExcelWorksheet worksheet, int col, bool isElapsedTime) =>
+        Unwrap(worksheet).ConfigureColumn(col).DateSample =
+            isElapsedTime ? SheetColumn.ElapsedTimeSample : SheetColumn.DateTimeSample;
 
     /// <summary>
     /// Size columns without an explicit width to fit the cells written to them.

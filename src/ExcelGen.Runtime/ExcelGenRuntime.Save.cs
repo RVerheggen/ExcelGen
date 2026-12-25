@@ -26,8 +26,11 @@ public static partial class ExcelGenRuntime
 #if NET8_0_OR_GREATER
                 File.Move(temporaryPath, fullPath, overwrite: true);
 #else
-                File.Delete(fullPath);
-                File.Move(temporaryPath, fullPath);
+                // Deleting the old file first would lose it if the new one could then not be moved.
+                if (File.Exists(fullPath))
+                    File.Replace(temporaryPath, fullPath, destinationBackupFileName: null);
+                else
+                    File.Move(temporaryPath, fullPath);
 #endif
             }
             catch
@@ -50,6 +53,7 @@ public static partial class ExcelGenRuntime
 
         /// <summary>
         /// Writes the workbook to a stream as an .xlsx file. The stream does not need to be seekable and stays open.
+        /// Writing is synchronous, which ASP.NET Core does not allow for its response body by default; use ToByteArray there.
         /// </summary>
         /// <param name="stream">The stream to write to.</param>
         /// <param name="compression">Use <see cref="CompressionLevel.Optimal"/> for smaller files that take longer to write.</param>

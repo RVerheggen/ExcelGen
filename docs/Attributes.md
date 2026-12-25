@@ -89,6 +89,10 @@ Class-level `WrapText` is the worksheet default and applies to headers, data, an
 
 An explicit `Width` always wins over `AutoSizeColumns`, and hidden columns keep their width for when they are shown again.
 
+### Default widths
+
+Without `AutoSizeColumns` or `Width`, columns get Excel's normal width. `DateTime` and `TimeSpan` columns become wider when they need it, because Excel shows `####` for dates that do not fit.
+
 ### Automatic sizing
 
 Widths are estimated from built-in character widths, because the exact rendering depends on the font, size and display scaling of the computer that opens the file. The estimate leans towards slightly too wide, since Excel shows `####` for numbers that do not fit. Calibri, Aptos, Arial, Cambria, Consolas, Courier New, Georgia, Segoe UI, Tahoma, Times New Roman, Trebuchet MS and Verdana are tuned; other fonts use an average. Set `Width` when a column needs an exact size.
@@ -101,8 +105,9 @@ Widths are estimated from built-in character widths, because the exact rendering
 - Properties must be public and readable
 - If no properties are annotated, ExcelGen reports a diagnostic
 - Static properties, indexers, non-public properties, and properties without a public getter are invalid columns.
+- Without a sheet name, `ToExcel()` uses the class name, shortened to the 31 characters that Excel allows.
 - Assigning zero or a negative `Order` explicitly is invalid. To use implicit ordering, omit `Order` instead of assigning `0` or `-1`.
-- Explicit `Width` and `FontSize` values must be greater than zero.
+- Explicit `Width` and `FontSize` values must be greater than zero. The largest `FontSize` is 409.
 - `WrapText.Inherit` is valid only on `ExcelColumnAttribute`; using it on `ExcelClassAttribute` is invalid.
 - Invalid casted wrap-text or alignment enum values produce `EXCELGEN016`.
 - Generic, nested, static, and non-public `[ExcelClass]` types are not supported.

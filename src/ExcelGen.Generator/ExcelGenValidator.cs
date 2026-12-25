@@ -9,6 +9,10 @@ namespace ExcelGen.Generator;
 
 internal static class ExcelGenValidator
 {
+    // Excel cannot open files that exceed these limits.
+    private const int MaximumColumns = 16_384;
+    private const double MaximumFontSize = 409;
+
     public static bool Validate(
         INamedTypeSymbol type,
         ICollection<DiagnosticInfo> diagnostics)
@@ -34,7 +38,7 @@ internal static class ExcelGenValidator
         isValid &= ValidateColumnOrders(type, properties, diagnostics);
         isValid &= ValidateColumnWidths(type, properties, diagnostics);
         isValid &= ValidateColumnFormatting(type, properties, diagnostics);
-        ValidateEmptyFormats(type, properties, diagnostics);
+        isValid &= ValidateNumberFormats(type, properties, diagnostics);
         ValidateOrderGaps(type, properties, diagnostics);
         return isValid;
     }
@@ -99,7 +103,7 @@ internal static class ExcelGenValidator
         var value = ExcelTypeMetadata.GetClassArgument(type, "FontSize");
         if (value == null ||
             !double.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out var fontSize) ||
-            fontSize > 0)
+            fontSize is > 0 and <= MaximumFontSize)
             return true;
 
         Report(diagnostics, ExcelGenDiagnostics.InvalidFontSize, type, type.Name, value);
@@ -215,10 +219,10 @@ internal static class ExcelGenValidator
             isValid = false;
         }
 
-        foreach (var column in columns.Where(static column => column.Order is <= 0))
+        foreach (var column in columns.Where(static column => column.Order is <= 0 or > MaximumColumns))
         {
             diagnostics.Add(DiagnosticInfo.Create(
-                ExcelGenDiagnostics.NonPositiveColumnOrder,
+                ExcelGenDiagnostics.ColumnOrderOutOfRange,
                 GetLocation(type, column.Property),
                 column.Property.Name,
                 type.Name,
@@ -321,15 +325,19 @@ internal static class ExcelGenValidator
             target is IPropertySymbol property ? $"{type.ToDisplayString()}.{property.Name}" : type.ToDisplayString(),
             value));
 
-    private static void ValidateEmptyFormats(
+    private static bool ValidateNumberFormats(
         INamedTypeSymbol type,
         IEnumerable<IPropertySymbol> properties,
         ICollection<DiagnosticInfo> diagnostics)
     {
+        var isValid = true;
         foreach (var property in properties)
         {
             var format = ExcelTypeMetadata.GetColumnFormat(property);
-            if (format != null && string.IsNullOrWhiteSpace(format))
+            if (format == null)
+                continue;
+
+            if (string.IsNullOrWhiteSpace(format))
             {
                 diagnostics.Add(DiagnosticInfo.Create(
                     ExcelGenDiagnostics.EmptyNumberFormat,
@@ -337,7 +345,48 @@ internal static class ExcelGenValidator
                     property.Name,
                     type.Name));
             }
+            else if (GetNumberFormatProblem(format) is { } problem)
+            {
+                diagnostics.Add(DiagnosticInfo.Create(
+                    ExcelGenDiagnostics.InvalidNumberFormat,
+                    GetLocation(type, property),
+                    property.Name,
+                    type.Name,
+                    format,
+                    problem));
+                isValid = false;
+            }
         }
+
+        return isValid;
+    }
+
+    // Only finds mistakes that are certain to be wrong, because Excel does not document its exact rules.
+    private static string? GetNumberFormatProblem(string format)
+    {
+        for (var index = 0; index < format.Length; index++)
+        {
+            switch (format[index])
+            {
+                case '"':
+                    index = format.IndexOf('"', index + 1);
+                    if (index < 0)
+                        return "a quote is not closed";
+                    break;
+                case '[':
+                    index = format.IndexOf(']', index + 1);
+                    if (index < 0)
+                        return "a bracket is not closed";
+                    break;
+                case '\\' or '_' or '*':
+                    index++;
+                    if (index == format.Length)
+                        return $"nothing follows the last '{format[index - 1]}'";
+                    break;
+            }
+        }
+
+        return null;
     }
 
     private static void ValidateOrderGaps(
@@ -350,7 +399,7 @@ internal static class ExcelGenValidator
 
         var orders = properties.Select(ExcelTypeMetadata.GetColumnOrder).ToArray();
         var explicitOrders = orders
-            .Where(static order => order is >= 1)
+            .Where(static order => order is >= 1 and <= MaximumColumns)
             .Select(static order => order!.Value)
             .OrderBy(static order => order)
             .ToArray();

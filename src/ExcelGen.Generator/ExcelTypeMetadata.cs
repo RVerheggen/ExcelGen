@@ -76,6 +76,14 @@ internal static class ExcelTypeMetadata
             SpecialType.System_DateTime ||
         IsTimeSpan(type);
 
+    public static bool IsDateTime(ITypeSymbol type) =>
+        WithoutNullable(type).SpecialType == SpecialType.System_DateTime;
+
+    public static bool IsElapsedTime(ITypeSymbol type) => IsTimeSpan(WithoutNullable(type));
+
+    private static ITypeSymbol WithoutNullable(ITypeSymbol type) =>
+        TryGetNullableUnderlyingType(type, out var underlyingType) ? underlyingType! : type;
+
     private static bool IsTimeSpan(ITypeSymbol type) =>
         type is { Name: "TimeSpan", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } };
 

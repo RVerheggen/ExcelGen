@@ -14,4 +14,6 @@ internal sealed record ExcelColumnModel(
     bool? IsHidden,
     int? HorizontalAlignment,
     int? VerticalAlignment,
-    int? WrapText);
+    int? WrapText,
+    bool IsDate,
+    bool IsTime);

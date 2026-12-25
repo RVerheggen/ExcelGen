@@ -11,17 +11,18 @@ EXCELGEN002 | Warning | `HeaderBackgroundColor` is not a valid `#RRGGBB` value
 EXCELGEN003 | Warning | An annotated property type is not supported
 EXCELGEN004 | Error | Two annotated properties resolve to the same column name, ignoring case
 EXCELGEN005 | Error | Two annotated properties use the same explicit order
-EXCELGEN006 | Error | An explicitly assigned column order is zero or negative
+EXCELGEN006 | Error | An explicitly assigned column order is not between 1 and 16,384, the number of columns in Excel
 EXCELGEN007 | Error | A non-empty format is applied to a supported nullable type that cannot use Excel number formatting
 EXCELGEN008 | Warning | Explicit ordering leaves gaps that implicit columns cannot fill
 EXCELGEN009 | Error | An explicitly assigned column width is zero or negative
-EXCELGEN010 | Error | An explicitly assigned worksheet font size is zero or negative
+EXCELGEN010 | Error | An explicitly assigned worksheet font size is not above 0 and at most 409, the largest that Excel supports
 EXCELGEN011 | Error | An explicitly assigned column name is empty or whitespace
 EXCELGEN012 | Warning | An explicitly assigned number format is empty or whitespace
 EXCELGEN013 | Error | `[ExcelColumn]` is applied to a static property, indexer, non-public property, or property without a public getter
 EXCELGEN014 | Error | `[ExcelClass]` is applied to a static, generic, nested, or non-public type
-EXCELGEN015 | Error | Multiple annotated types have the same simple name and would produce colliding generated names
+EXCELGEN015 | Error | Multiple annotated types have the same simple name, ignoring case, and would produce colliding generated names
 EXCELGEN016 | Error | A wrap-text or alignment property has an unsupported enum value, including class-level `WrapText.Inherit`
+EXCELGEN017 | Error | A number format has an unclosed quote or bracket, or ends with `\`, `_` or `*`, so Excel cannot open the file
 
 Nullable numeric types, `DateTime?` and `TimeSpan?` support number formats. Unsupported nullable property types receive `EXCELGEN003` instead of an additional `EXCELGEN007`.
 

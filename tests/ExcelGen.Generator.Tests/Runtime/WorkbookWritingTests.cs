@@ -265,6 +265,66 @@ public class WorkbookWritingTests
         Assert.Equal("x", file.Worksheet(1).Cell(1, 1).GetString());
     }
 
+    // Used as is by generated code, so an export without automatic sizing can still show its dates.
+    [Theory]
+    [InlineData("Calibri", 11, null, false, true)]
+    [InlineData("Verdana", 14, null, false, true)]
+    [InlineData("Calibri", 11, "dddd d mmmm yyyy", false, true)]
+    [InlineData("Calibri", 11, "yyyy", false, false)]
+    [InlineData("Calibri", 11, "General", false, false)]
+    [InlineData("Calibri", 11, null, true, false)]
+    [InlineData("Calibri", 20, null, true, true)]
+    public void Date_columns_get_a_width_when_the_normal_one_is_too_narrow(
+        string font, double size, string? format, bool isElapsedTime, bool isWider)
+    {
+        using var file = Write(worksheet =>
+        {
+            ExcelGenRuntime.SetDefaultFont(worksheet, font, size);
+            if (format != null)
+                ExcelGenRuntime.SetColumnNumberFormat(worksheet, 1, format);
+            ExcelGenRuntime.ReserveDateWidth(worksheet, 1, isElapsedTime);
+            ExcelGenRuntime.ReserveDateWidth(worksheet, 2, isElapsedTime);
+            ExcelGenRuntime.SetColumnWidth(worksheet, 2, 5);
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 1, "x");
+        });
+
+        Assert.Equal(isWider, file.Worksheet(1).Column(1).Width > 9.2);
+        Assert.InRange(file.Worksheet(1).Column(2).Width, 4.9, 5.8);
+    }
+
+    [Theory]
+    [InlineData(9.999, "0.00", 10.0, "0.00")]
+    [InlineData(0.9999, "0%", 1.0, "0%")]
+    [InlineData(999.9999, "#,##0.0", 1000.0, "#,##0.0")]
+    public void Auto_size_measures_numbers_as_excel_rounds_them(double value, string format, double rounded, string roundedFormat)
+    {
+        Assert.Equal(Width(rounded, roundedFormat), Width(value, format));
+
+        static double Width(double number, string numberFormat)
+        {
+            using var file = Write(worksheet =>
+            {
+                ExcelGenRuntime.EnableColumnAutoSize(worksheet);
+                ExcelGenRuntime.SetColumnNumberFormat(worksheet, 1, numberFormat);
+                ExcelGenRuntime.SetCellValue(worksheet, 1, 1, number);
+            });
+            return file.Worksheet(1).Column(1).Width;
+        }
+    }
+
+    [Theory]
+    [InlineData("0001-01-01")]
+    [InlineData("0050-06-15T13:30:00")]
+    [InlineData("0099-12-31")]
+    public void Very_old_dates_do_not_stop_the_export(string date)
+    {
+        var workbook = ExcelFile.Create(
+            "Data",
+            worksheet => ExcelGenRuntime.SetCellValue(worksheet, 1, 1, DateTime.Parse(date, CultureInfo.InvariantCulture)));
+
+        Assert.Contains("<v>-", ReadEntry(workbook, "xl/worksheets/sheet1.xml"), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("a/b")]
     [InlineData("'a")]

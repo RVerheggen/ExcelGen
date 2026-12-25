@@ -178,7 +178,8 @@ internal sealed class SheetWriter
         {
             // Excel wrongly treats 1900 as a leap year, so its serial numbers before March 1900 are one lower.
             // Dates before 1900 end up negative, which Excel shows as ####.
-            serial = value.ToOADate() - 1;
+            // ToOADate does not support years before 100.
+            serial = (value.Ticks - SerialZeroDay * TimeSpan.TicksPerDay) / (double)TimeSpan.TicksPerDay - 1;
             length = _writer.Write(serial);
         }
         else if (hasTime)
@@ -193,14 +194,14 @@ internal sealed class SheetWriter
             length = _writer.Write(day);
         }
 
-        EndDate(target, serial, length, hasTime ? "00-00-0000 00:00" : "00-00-0000");
+        EndDate(target, serial, length, hasTime ? SheetColumn.DateTimeSample : SheetColumn.DateOnlySample);
     }
 
     public void WriteTime(int row, int column, TimeSpan value)
     {
         var target = BeginCell(row, column);
         _writer.Write(target.Time.Number);
-        var sample = Math.Abs(value.TotalHours) < 1000 ? "000:00:00" : "000000:00:00";
+        var sample = Math.Abs(value.TotalHours) < 1000 ? SheetColumn.ElapsedTimeSample : "000000:00:00";
         EndDate(target, value.TotalDays, _writer.Write(value.TotalDays), sample);
     }
 
@@ -249,7 +250,15 @@ internal sealed class SheetWriter
         }
 
         if (_measured != null)
+        {
             CopyMeasuredWidths(_measured);
+        }
+        else
+        {
+            foreach (var column in _columns)
+                column?.ReserveDateWidth(DefaultWidth * CharacterPixels - PaddingPixels);
+        }
+
         WriteSheetStart();
     }
 

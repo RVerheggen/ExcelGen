@@ -12,6 +12,11 @@ internal sealed class SheetColumn
     private const int ShortDateTimeFormat = 22;
     private const int ElapsedTimeFormat = 46;
 
+    // Dates without a format are shown in the reader's regional format, so assume the longest common one.
+    public const string DateOnlySample = "00-00-0000";
+    public const string DateTimeSample = "00-00-0000 00:00";
+    public const string ElapsedTimeSample = "000:00:00";
+
     private NumberFormatMeasurer? _measurer;
     private FontMetrics? _dataFont;
     private FontMetrics? _headerFont;
@@ -22,6 +27,9 @@ internal sealed class SheetColumn
     public bool? Wrap { get; set; }
     public double? Width { get; set; }
     public bool IsHidden { get; set; }
+
+    /// <summary>Set when the column holds dates or times: the text to make room for when they have no format.</summary>
+    public string? DateSample { get; set; }
 
     public FontStyle Font { get; private set; }
     public int Style { get; private set; }
@@ -62,9 +70,19 @@ internal sealed class SheetColumn
     public void MeasureNumber(double value, Utf8Writer writer, int length) =>
         AddWidth(Measurer.Measure(value, writer, length));
 
-    // Dates without a format are shown in the reader's regional format, so assume the longest common one.
     public void MeasureDate(double value, Utf8Writer writer, int length, string defaultSample) =>
         AddWidth(Format == null ? DataFont.Measure(defaultSample) : Measurer.Measure(value, writer, length));
+
+    /// <summary>Makes room for dates without looking at them, unless the normal width is enough.</summary>
+    public void ReserveDateWidth(double normalPixels)
+    {
+        if (DateSample == null || Width != null)
+            return;
+
+        var pixels = Format == null ? DataFont.Measure(DateSample) : Measurer.DateWidth;
+        if (pixels > normalPixels)
+            AddWidth(pixels);
+    }
 
     private FontMetrics DataFont => _dataFont ??= new FontMetrics(Font);
     private FontMetrics HeaderFont => _headerFont ??= new FontMetrics(Font with { Bold = true });

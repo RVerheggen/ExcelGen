@@ -20,6 +20,7 @@ internal sealed class NumberFormatMeasurer
     private readonly bool _isPercentage;
     private readonly int _integerDigits;
     private readonly int _decimals;
+    private readonly double _roundingMargin;
     private readonly int _elapsedUnitsPerDay;
 
     public NumberFormatMeasurer(string? format, FontMetrics font)
@@ -82,10 +83,13 @@ internal sealed class NumberFormatMeasurer
             }
         }
 
-        _literalWidth = _font.Measure(literals.ToString()) + (IsDate ? _decimals * _digitWidth : 0);
+        (_roundingMargin, _literalWidth) = (0.5 * Math.Pow(10, -_decimals), _font.Measure(literals.ToString()) + (IsDate ? _decimals * _digitWidth : 0));
     }
 
     private bool IsDate => _hasDatePart || _elapsedUnitsPerDay > 0;
+
+    /// <summary>The width of a date or time in this format, or zero when the format does not show dates.</summary>
+    public double DateWidth => IsDate ? _literalWidth : 0;
 
     public double Measure(double value, Utf8Writer writer, int length)
     {
@@ -98,7 +102,8 @@ internal sealed class NumberFormatMeasurer
             return _literalWidth + Math.Max(0, elapsedDigits - ElapsedSample.Length) * _digitWidth;
         }
 
-        var magnitude = Math.Abs(_isPercentage ? value * 100 : value);
+        // Excel rounds first, which can add a digit: 9.999 becomes 10.00.
+        var magnitude = Math.Abs(_isPercentage ? value * 100 : value) + _roundingMargin;
         var digits = Math.Max(_integerDigits, CountDigits(magnitude));
         var width = _literalWidth + (digits + _decimals) * _digitWidth;
         if (_hasThousandsSeparator)

@@ -64,7 +64,9 @@ public class ColumnDiagnosticTests
     [InlineData(0)]
     [InlineData(-1)]
     [InlineData(-2)]
-    public void Reports_non_positive_explicit_column_order(int order)
+    [InlineData(16_385)]
+    [InlineData(int.MaxValue)]
+    public void Reports_explicit_column_orders_excel_does_not_have(int order)
     {
         var result = GeneratorTestHarness.Run($$"""
             using ExcelGen.Abstractions;
@@ -164,6 +166,36 @@ public class ColumnDiagnosticTests
 
         var diagnostic = result.SingleDiagnostic("EXCELGEN012");
         Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity);
+        result.EmitsSource("Person_ExcelMapper.g.cs");
+        result.Compiles();
+    }
+
+    [Fact]
+    public void Does_not_list_gaps_up_to_an_impossible_order()
+    {
+        var result = GeneratorTestHarness.Run("""
+            using ExcelGen.Abstractions;
+            [ExcelClass] public class Person
+            {
+                [ExcelColumn(Order = 1)] public string Name { get; set; } = "";
+                [ExcelColumn(Order = int.MaxValue)] public int Age { get; set; }
+            }
+            """);
+
+        result.ErrorDiagnostic("EXCELGEN006");
+        Assert.DoesNotContain(result.GeneratorDiagnostics, static diagnostic => diagnostic.Id == "EXCELGEN008");
+    }
+
+    [Fact]
+    public void A_header_color_without_columns_does_not_stop_other_types()
+    {
+        var result = GeneratorTestHarness.Run("""
+            using ExcelGen.Abstractions;
+            [ExcelClass(HeaderBackgroundColor = "#FF0000")] public class Empty { }
+            [ExcelClass] public class Person { [ExcelColumn] public string Name { get; set; } = ""; }
+            """);
+
+        result.SingleDiagnostic("EXCELGEN001");
         result.EmitsSource("Person_ExcelMapper.g.cs");
         result.Compiles();
     }
