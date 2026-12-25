@@ -33,6 +33,11 @@ internal sealed class WorkbookPackage
 
         using var writer = new Utf8Writer();
         var styles = new StyleTable();
+#if !NET8_0_OR_GREATER
+        // On .NET Framework, ZipArchive asks every stream for its position.
+        if (!stream.CanSeek)
+            stream = new PositionTrackingStream(stream);
+#endif
         using var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true);
         WriteEntry("[Content_Types].xml", _ => WriteContentTypes(writer));
         WriteEntry("_rels/.rels", _ => writer.Write(

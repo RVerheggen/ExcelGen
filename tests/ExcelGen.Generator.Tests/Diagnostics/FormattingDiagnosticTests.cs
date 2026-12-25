@@ -212,4 +212,47 @@ public class FormattingDiagnosticTests
             StringComparison.Ordinal);
         result.Compiles();
     }
+
+    [Theory]
+    [InlineData(409, false)]
+    [InlineData(409.5, true)]
+    public void Reports_font_sizes_excel_cannot_open(double size, bool isReported)
+    {
+        var result = GeneratorTestHarness.Run($$"""
+            using ExcelGen.Abstractions;
+            [ExcelClass(FontSize = {{size.ToString(System.Globalization.CultureInfo.InvariantCulture)}})]
+            public class Person { [ExcelColumn] public string Name { get; set; } = ""; }
+            """);
+
+        Assert.Equal(isReported, result.GeneratorDiagnostics.Any(static diagnostic => diagnostic.Id == "EXCELGEN010"));
+    }
+
+    [Theory]
+    [InlineData("0.00 \"abc", true)]
+    [InlineData("0[Red", true)]
+    [InlineData("0\\", true)]
+    [InlineData("0_", true)]
+    [InlineData("0*", true)]
+    [InlineData("0.00 \"[\"", false)]
+    [InlineData("0\\\"", false)]
+    [InlineData("[Red]#,##0.00_);(#,##0.00)", false)]
+    [InlineData("[$\u20AC-413] #,##0.00", false)]
+    [InlineData("* 0", false)]
+    public void Reports_number_formats_excel_cannot_open(string format, bool isReported)
+    {
+        var result = GeneratorTestHarness.Run($$"""
+            using ExcelGen.Abstractions;
+            [ExcelClass] public class Person
+            {
+                [ExcelColumn(Format = {{Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(format, quote: true)}})]
+                public int Age { get; set; }
+            }
+            """);
+
+        if (isReported)
+            result.ErrorDiagnostic("EXCELGEN017");
+        else
+            result.HasNoGeneratorDiagnostics();
+        result.Compiles();
+    }
 }

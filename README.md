@@ -80,11 +80,20 @@ See [Attributes](docs/Attributes.md) for all options and supported property type
 ### Streams and smaller files
 
 ```csharp
-workbook.SaveTo(stream);             // any writable stream, such as a web response
-var bytes = workbook.ToByteArray();
+workbook.SaveTo(stream);             // any writable stream
+var bytes = workbook.ToByteArray();  // for example, to return from a web API
 
 // Takes longer to write. CompressionLevel is in System.IO.Compression.
 workbook.SaveAs("library.xlsx", CompressionLevel.Optimal);
+```
+
+In ASP.NET Core, use `ToByteArray` instead of saving to `Response.Body`, which does not allow synchronous writing by default:
+
+```csharp
+app.MapGet("/people", () => Results.File(
+    people.ToExcel().ToByteArray(),
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "people.xlsx"));
 ```
 
 ## Benchmarks
@@ -118,7 +127,9 @@ public static void WriteRow(ExcelWorksheet ws, int rowIndex, Person item)
 }
 ```
 
-Several projects in a solution can use ExcelGen and reference each other. Each model gets its own public `ToExcel` and `AddSheet` extension methods, so models from a referenced project can be exported directly. The generic `AddSheet<T>` method is internal to each project and only handles models declared in that project.
+Several projects in a solution can use ExcelGen and reference each other. Each model gets its own public `ToExcel` and `AddSheet` extension methods, so models from a referenced project can be exported directly. The generic `AddSheet<T>` method is internal to each project and handles models declared in that project and classes derived from them.
+
+If a project shares its internals through `InternalsVisibleTo`, calling `AddSheet` from your own generic method is ambiguous. Call `ExcelGenExtensions.AddSheet(workbook, "People", items)` there, which uses the one of your own project.
 
 ## Good to know
 
@@ -131,6 +142,8 @@ Several projects in a solution can use ExcelGen and reference each other. Each m
 **Automatic sizing needs to see all rows first.** With `AutoSizeColumns`, lists and other collections are read twice per save: once to measure the columns and once to write them. Queries are read only once, so their sheet is kept in memory until all columns are measured.
 
 **Some programs may not import the files.** ExcelGen leaves out the optional position of each cell, such as `A1`, which makes files smaller and faster to write. Excel and common .NET and Python libraries read them correctly, but Microsoft Access reportedly does not. We have not tested Access ourselves.
+
+**Null items stop the export.** The error says which item is null. Null *values* are fine and give empty cells.
 
 **A failed export leaves your old file alone.** `SaveAs` replaces an existing file only when the new one is complete.
 

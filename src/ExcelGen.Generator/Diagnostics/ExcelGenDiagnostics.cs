@@ -46,11 +46,11 @@ internal static class ExcelGenDiagnostics
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
-    public static readonly DiagnosticDescriptor NonPositiveColumnOrder =
+    public static readonly DiagnosticDescriptor ColumnOrderOutOfRange =
         new(
             id: "EXCELGEN006",
-            title: "Non-positive column order",
-            messageFormat: "Property '{0}' on type '{1}' has Excel column order '{2}'. Explicit order must be >= 1.",
+            title: "Column order out of range",
+            messageFormat: "Property '{0}' on type '{1}' has Excel column order '{2}'. Explicit order must be between 1 and 16384.",
             category: "ExcelGen",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
@@ -84,7 +84,7 @@ internal static class ExcelGenDiagnostics
     public static readonly DiagnosticDescriptor InvalidFontSize =
         new("EXCELGEN010",
             "Invalid font size",
-            "Type '{0}' has font size '{1}'. Explicit font size must be greater than 0.",
+            "Type '{0}' has font size '{1}'. Explicit font size must be greater than 0 and at most 409.",
             Category,
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);
@@ -133,6 +133,14 @@ internal static class ExcelGenDiagnostics
         new("EXCELGEN016",
             "Invalid formatting value",
             "Formatting property '{0}' on '{1}' has unsupported value '{2}'",
+            Category,
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor InvalidNumberFormat =
+        new("EXCELGEN017",
+            "Invalid number format",
+            "Property '{0}' on type '{1}' has number format '{2}', which Excel cannot read because {3}",
             Category,
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);

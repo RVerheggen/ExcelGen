@@ -14,16 +14,25 @@ internal static class GeneratorTestHarness
     public static GeneratorTestContext Run(
         string source,
         string assemblyName = "ExcelGen.Generator.Tests.Input",
+        params MetadataReference[] additionalReferences) =>
+        Run(source, LanguageVersion.Preview, assemblyName, additionalReferences);
+
+    public static GeneratorTestContext Run(
+        string source,
+        LanguageVersion languageVersion,
+        string assemblyName = "ExcelGen.Generator.Tests.Input",
         params MetadataReference[] additionalReferences)
     {
-        var parseOptions = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview);
+        var parseOptions = CSharpParseOptions.Default.WithLanguageVersion(languageVersion);
         var compilation = CSharpCompilation.Create(
             assemblyName: assemblyName,
             syntaxTrees: [CSharpSyntaxTree.ParseText(source, parseOptions)],
             references: References.AddRange(additionalReferences),
             options: new CSharpCompilationOptions(
                 OutputKind.DynamicallyLinkedLibrary,
-                nullableContextOptions: NullableContextOptions.Enable));
+                nullableContextOptions: languageVersion >= LanguageVersion.CSharp8
+                    ? NullableContextOptions.Enable
+                    : NullableContextOptions.Disable));
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             generators: [new ExcelGenGenerator().AsSourceGenerator()],

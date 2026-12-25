@@ -143,4 +143,17 @@ public sealed class SavingTests : IDisposable
         using var reader = new StreamReader(archive.GetEntry("xl/worksheets/sheet1.xml")!.Open());
         return reader.ReadToEnd();
     }
+
+    [Fact]
+    public void Saving_repeatedly_leaves_only_the_file_itself()
+    {
+        var path = Path.Combine(_folder, "repeated.xlsx");
+        var workbook = WorkbookFactory.Create();
+        AddSheet(workbook, "Data", ["x"]);
+
+        workbook.SaveAs(path);
+        workbook.SaveAs(path);
+
+        Assert.Equal([path], Directory.GetFiles(_folder));
+    }
 }

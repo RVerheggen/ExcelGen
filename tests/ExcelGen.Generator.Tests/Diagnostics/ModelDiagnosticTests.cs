@@ -91,4 +91,24 @@ public class ModelDiagnosticTests
         result.EmitsSource("ExcelGen_Dispatcher.g.cs");
         result.Compiles();
     }
+
+    [Fact]
+    public void Reports_names_that_differ_only_in_case()
+    {
+        var result = GeneratorTestHarness.Run("""
+            using ExcelGen.Abstractions;
+            namespace First { [ExcelClass] public class Person { [ExcelColumn] public int Age { get; set; } } }
+            namespace Second { [ExcelClass] public class PERSON { [ExcelColumn] public int Age { get; set; } } }
+            namespace Third { [ExcelClass] public class Book { [ExcelColumn] public int Pages { get; set; } } }
+            """);
+
+        var messages = result.GeneratorDiagnostics
+            .Where(static diagnostic => diagnostic.Id == "EXCELGEN015")
+            .Select(static diagnostic => diagnostic.GetMessage())
+            .ToArray();
+        Assert.Equal(2, messages.Length);
+        Assert.Contains(messages, static message => message.Contains("'First.Person'", StringComparison.Ordinal));
+        result.EmitsSource("Book_ExcelMapper.g.cs");
+        result.Compiles();
+    }
 }

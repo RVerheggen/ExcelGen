@@ -18,12 +18,13 @@ public sealed class ExcelGenGenerator : IIncrementalGenerator
             .Where(static candidate => candidate is not null)
             .Select(static (candidate, _) => candidate!);
 
-        // Generated names only contain the simple type name, so equal names would collide.
+        // Generated names only contain the simple type name, so equal names would collide. Names of generated
+        // files ignore case.
         var duplicateNames = candidates
             .Select(static (candidate, _) => candidate.Type.Name)
             .Collect()
             .Select(static (names, _) => new EquatableArray<string>(names
-                .GroupBy(static name => name, StringComparer.Ordinal)
+                .GroupBy(static name => name, StringComparer.OrdinalIgnoreCase)
                 .Where(static group => group.Skip(1).Any())
                 .Select(static group => group.Key)));
 
@@ -31,7 +32,7 @@ public sealed class ExcelGenGenerator : IIncrementalGenerator
         var models = candidates
             .Select(static (candidate, _) => candidate.Model)
             .Combine(duplicateNames)
-            .Where(static pair => pair.Left != null && !pair.Right.Contains(pair.Left.Type.Name, StringComparer.Ordinal))
+            .Where(static pair => pair.Left != null && !pair.Right.Contains(pair.Left.Type.Name, StringComparer.OrdinalIgnoreCase))
             .Select(static (pair, _) => pair.Left!);
 
         var dispatcherTypes = models
@@ -39,13 +40,17 @@ public sealed class ExcelGenGenerator : IIncrementalGenerator
             .Collect()
             .Select(static (types, _) => new EquatableArray<ExcelTypeName>(types));
 
-        context.RegisterSourceOutput(models, static (output, model) =>
-            output.AddSource($"{model.Type.Name}_ExcelMapper.g.cs", ExcelMapperEmitter.Emit(model)));
+        // Projects for .NET Framework use C# 7.3 by default, which has no nullable reference types.
+        var supportsNullable = context.ParseOptionsProvider
+            .Select(static (options, _) => options is CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp8 });
 
-        context.RegisterSourceOutput(dispatcherTypes, static (output, types) =>
+        context.RegisterSourceOutput(models.Combine(supportsNullable), static (output, pair) =>
+            output.AddSource($"{pair.Left.Type.Name}_ExcelMapper.g.cs", ExcelMapperEmitter.Emit(pair.Left, pair.Right)));
+
+        context.RegisterSourceOutput(dispatcherTypes.Combine(supportsNullable), static (output, pair) =>
         {
-            if (types.Count > 0)
-                output.AddSource("ExcelGen_Dispatcher.g.cs", ExcelDispatcherEmitter.Emit(types));
+            if (pair.Left.Count > 0)
+                output.AddSource("ExcelGen_Dispatcher.g.cs", ExcelDispatcherEmitter.Emit(pair.Left, pair.Right));
         });
 
         RegisterDiagnostics(context, candidates, duplicateNames);
@@ -63,12 +68,12 @@ public sealed class ExcelGenGenerator : IIncrementalGenerator
         var duplicates = candidates
             .Select(static (candidate, _) => (candidate.Type, candidate.Location))
             .Combine(duplicateNames)
-            .Where(static pair => pair.Right.Contains(pair.Left.Type.Name, StringComparer.Ordinal));
+            .Where(static pair => pair.Right.Contains(pair.Left.Type.Name, StringComparer.OrdinalIgnoreCase));
 
         context.RegisterSourceOutput(duplicates, static (output, pair) => output.ReportDiagnostic(Diagnostic.Create(
             ExcelGenDiagnostics.DuplicateGeneratedTypeName,
             pair.Left.Location,
-            pair.Left.Type.FullName,
+            pair.Left.Type.DisplayName,
             pair.Left.Type.Name)));
     }
 
