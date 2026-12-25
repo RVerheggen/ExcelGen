@@ -26,7 +26,7 @@ internal static class ExcelMapperEmitter
     }
 
     private static ClassDeclarationSyntax CreateMapperClass(ExcelModel model, string nullable) =>
-        ClassDeclaration($"{model.Type.Name}_ExcelMapper")
+        GeneratorHelpers.GeneratedClass($"{model.Type.Name}_ExcelMapper")
             .AddModifiers(Token(SyntaxKind.InternalKeyword), Token(SyntaxKind.StaticKeyword))
             .AddMembers(
                 CreateAddSheetMethod(model),

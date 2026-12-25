@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -9,6 +10,19 @@ namespace ExcelGen.Generator;
 
 internal static class GeneratorHelpers
 {
+    // The package version, without the commit that the .NET SDK adds after a plus sign.
+    private static readonly string Version = typeof(GeneratorHelpers).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
+        .InformationalVersion
+        .Split('+')[0];
+
+    /// <summary>Starts a class that is marked as generated, also for tools that only see the compiled code.</summary>
+    public static ClassDeclarationSyntax GeneratedClass(string name) =>
+        ClassDeclaration(name).AddAttributeLists(AttributeList(SingletonSeparatedList(
+            Attribute(ParseName("global::System.CodeDom.Compiler.GeneratedCode")).AddArgumentListArguments(
+                AttributeArgument(ParseExpression("\"ExcelGen\"")),
+                AttributeArgument(ParseExpression($"\"{Version}\""))))));
+
     /// <summary>
     /// Returns the code of a generated file. The warnings that are switched off are about the user's own types
     /// (obsolete members) and settings (missing documentation), and could not be fixed in generated code.

@@ -47,14 +47,30 @@ public sealed class ExcelGenGenerator : IIncrementalGenerator
         context.RegisterSourceOutput(models.Combine(supportsNullable), static (output, pair) =>
             output.AddSource($"{pair.Left.Type.Name}_ExcelMapper.g.cs", ExcelMapperEmitter.Emit(pair.Left, pair.Right)));
 
-        context.RegisterSourceOutput(dispatcherTypes.Combine(supportsNullable), static (output, pair) =>
-        {
-            if (pair.Left.Count > 0)
-                output.AddSource("ExcelGen_Dispatcher.g.cs", ExcelDispatcherEmitter.Emit(pair.Left, pair.Right));
-        });
+        var seesOtherExtensions = context.CompilationProvider
+            .Select(static (compilation, _) => SeesExtensionsOfAnotherProject(compilation));
+
+        context.RegisterSourceOutput(
+            dispatcherTypes.Combine(supportsNullable).Combine(seesOtherExtensions),
+            static (output, input) =>
+            {
+                var ((types, supportsNullable), seesOtherExtensions) = input;
+                if (types.Count > 0)
+                {
+                    output.AddSource(
+                        "ExcelGen_Dispatcher.g.cs",
+                        ExcelDispatcherEmitter.Emit(types, supportsNullable, seesOtherExtensions));
+                }
+            });
 
         RegisterDiagnostics(context, candidates, duplicateNames);
     }
+
+    // True when a referenced project uses ExcelGen and shares its internals with this one.
+    private static bool SeesExtensionsOfAnotherProject(Compilation compilation) =>
+        compilation.SourceModule.ReferencedAssemblySymbols.Any(assembly =>
+            assembly.GetTypeByMetadataName(GeneratorNames.GeneratedExtensions) != null &&
+            assembly.GivesAccessTo(compilation.Assembly));
 
     private static void RegisterDiagnostics(
         IncrementalGeneratorInitializationContext context,
