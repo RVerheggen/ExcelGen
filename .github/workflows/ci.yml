@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [master]
+    paths-ignore: ['*.md', 'docs/**']
   pull_request:
   # The release workflow runs the same checks and publishes the package they produce.
   workflow_call:
@@ -18,20 +19,41 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      needed: ${{ steps.changes.outputs.needed }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # The merged pull request and the branch it goes into.
+      # Pull requests need every check to report a result before merging. Ignoring files above would leave them
+      # waiting, so the jobs start but skip their steps when only documentation changed.
+      - name: Check whether more than documentation changed
+        id: changes
+        run: |
+          needed=true
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] &&
+            git diff --quiet HEAD^1 HEAD -- . ':(exclude,glob)*.md' ':(exclude)docs'; then
+            needed=false
+          fi
+          echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/setup-dotnet@v6
+        if: steps.changes.outputs.needed == 'true'
         with:
           dotnet-version: 10.0.x
       - run: dotnet build ExcelGen.slnx --configuration Release
+        if: steps.changes.outputs.needed == 'true'
       - run: dotnet test --solution ExcelGen.slnx --configuration Release --no-build
+        if: steps.changes.outputs.needed == 'true'
       - name: Test the build for older frameworks
+        if: steps.changes.outputs.needed == 'true'
         run: dotnet run --project tests/ExcelGen.Generator.Tests --configuration Release -p:TestedRuntime=netstandard2.0
       - name: Pack
+        if: steps.changes.outputs.needed == 'true'
         run: dotnet pack src/ExcelGen.Runtime --configuration Release --output artifacts ${VERSION:+-p:Version="$VERSION"}
         env:
           VERSION: ${{ inputs.version }}
       - uses: actions/upload-artifact@v7
+        if: steps.changes.outputs.needed == 'true'
         with:
           name: package
           path: artifacts
@@ -47,12 +69,16 @@ jobs:
         sdk: [8, 9, 10, 11]
     steps:
       - uses: actions/checkout@v7
+        if: needs.build.outputs.needed == 'true'
       - uses: actions/setup-dotnet@v6
+        if: needs.build.outputs.needed == 'true'
         with:
           dotnet-version: ${{ matrix.sdk }}.0.x
       - uses: actions/download-artifact@v8
+        if: needs.build.outputs.needed == 'true'
         with:
           name: package
           path: artifacts
       - run: ./tests/PackageTest/test-package.ps1 -Package artifacts -Sdk ${{ matrix.sdk }}
+        if: needs.build.outputs.needed == 'true'
         shell: pwsh
