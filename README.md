@@ -1,6 +1,6 @@
-<img src="assets/icon.svg" alt="" width="96" align="right">
-
 # ExcelGen
+
+<img src="assets/icon.svg" alt="" width="96" align="right">
 
 Turn annotated classes into fast, strongly typed Excel exports. ExcelGen is a C# source generator, so the export code is written while you compile and nothing is looked up at runtime.
 
