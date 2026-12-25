@@ -25,6 +25,7 @@
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <PackageIcon>icon.png</PackageIcon>
         <PackageProjectUrl>https://github.com/RVerheggen/ExcelGen</PackageProjectUrl>
+        <PackageReleaseNotes>https://github.com/RVerheggen/ExcelGen/releases/tag/v$(Version)</PackageReleaseNotes>
         <RepositoryUrl>https://github.com/RVerheggen/ExcelGen</RepositoryUrl>
         <IncludeSymbols>true</IncludeSymbols>
         <SymbolPackageFormat>snupkg</SymbolPackageFormat>
