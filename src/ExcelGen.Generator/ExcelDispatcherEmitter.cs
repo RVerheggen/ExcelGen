@@ -29,7 +29,7 @@ internal static class ExcelDispatcherEmitter
     }
 
     private static ClassDeclarationSyntax CreateMapperClass(IReadOnlyList<ExcelTypeName> types) =>
-        ClassDeclaration("ExcelMapper")
+        GeneratorHelpers.GeneratedClass("ExcelMapper")
             .AddModifiers(Token(SyntaxKind.InternalKeyword), Token(SyntaxKind.StaticKeyword))
             .AddTypeParameterListParameters(TypeParameter("T"))
             .AddMembers(CreateDispatchMethod(types));
@@ -57,7 +57,7 @@ internal static class ExcelDispatcherEmitter
     // Internal because every project using the generator emits this class; public copies would make
     // AddSheet calls ambiguous when one such project references another.
     private static ClassDeclarationSyntax CreateExtensionsClass(bool seesOtherExtensions) =>
-        ClassDeclaration("ExcelGenExtensions")
+        GeneratorHelpers.GeneratedClass("ExcelGenExtensions")
             .AddModifiers(Token(SyntaxKind.InternalKeyword), Token(SyntaxKind.StaticKeyword))
             .AddMembers(CreateGenericAddSheetMethod(seesOtherExtensions));
 
@@ -77,7 +77,7 @@ internal static class ExcelDispatcherEmitter
             .WithBody(Block(ParseStatement("ExcelMapper<T>.AddSheet(wb, sheetName, items);")));
 
     private static ClassDeclarationSyntax CreateConvenienceClass(ExcelTypeName type, string nullable) =>
-        ClassDeclaration($"{type.Name}_ExcelConvenience")
+        GeneratorHelpers.GeneratedClass($"{type.Name}_ExcelConvenience")
             .AddModifiers(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword))
             .AddMembers(CreateTypedAddSheetMethod(type), CreateToExcelMethod(type, nullable));
 
