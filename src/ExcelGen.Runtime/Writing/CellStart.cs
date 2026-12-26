@@ -19,6 +19,7 @@ internal sealed class CellStart
         Number = Encoding.ASCII.GetBytes(cell + "><v>");
         // The shortest notation for a text. Shared strings would need a table of all texts in memory.
         Text = Encoding.ASCII.GetBytes(cell + " t=\"str\"><v>");
+        Link = Encoding.ASCII.GetBytes(cell + " t=\"str\"><f>HYPERLINK(\"");
         SpacedText = Encoding.ASCII.GetBytes(cell + " t=\"inlineStr\"><is><t xml:space=\"preserve\">");
         True = Encoding.ASCII.GetBytes(cell + " t=\"b\"><v>1</v></c>");
         False = Encoding.ASCII.GetBytes(cell + " t=\"b\"><v>0</v></c>");
@@ -27,6 +28,11 @@ internal sealed class CellStart
 
     public byte[] Number { get; }
     public byte[] Text { get; }
+
+    /// <summary>
+    /// A link as a formula. Excel's other kind of link is stored after all rows, so it would have to stay in memory.
+    /// </summary>
+    public byte[] Link { get; }
 
     /// <summary>For texts that begin or end with a space or line break, which readers may otherwise drop.</summary>
     public byte[] SpacedText { get; }

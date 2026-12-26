@@ -50,6 +50,7 @@ Order | Supported | Positive, one-based explicit column position; omit it for im
 IsHidden | Supported | Hide or explicitly show the entire generated column
 HorizontalAlignment | Supported | Set horizontal alignment for the entire generated column
 VerticalAlignment | Supported | Set vertical alignment for the entire generated column
+IsLink | Supported | Set to `false` to write a `Uri` as text instead of a [clickable link](#links)
 WrapText | Supported | Override class-level wrapping with `None` or `Wrap`; defaults to `Inherit`
 
 ### Supported property types
@@ -65,6 +66,7 @@ Type | In Excel
 `TimeOnly` | Time of day, such as `13:30:00`
 `TimeSpan` | Elapsed time as `[h]:mm:ss`, so 26 hours shows as `26:00:00`
 Enums | The name of the value, or [your own text](#enum-texts)
+`Uri` | [Clickable link](#links)
 
 The nullable versions are supported too, and `null` gives an empty cell. Other types produce `EXCELGEN003` and are written as text where Excel has no matching type.
 
@@ -89,6 +91,14 @@ public enum OrderStatus
 - Only `Name` is used, together with `ResourceType` for translated texts. A resource class must be public.
 - Combined `[Flags]` values without a name of their own show the names of the separate values.
 - `[Description]` is not used, because it often holds a longer explanation.
+
+### Links
+
+`Uri` properties with a web address (`http` or `https`) or email address (`mailto`) can be clicked in Excel. To write them as text, use `[ExcelColumn(IsLink = false)]`.
+
+- Other addresses are written as text. This includes relative addresses and local files, because clicking those can be unsafe when the data comes from others.
+- Addresses longer than 255 characters are written as text too, because Excel does not support them here.
+- Links are stored as a `HYPERLINK` formula, which keeps memory use low. Programs that read the formula instead of its result see `HYPERLINK("https://…")`.
 
 ### Records
 

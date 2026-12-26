@@ -158,9 +158,15 @@ internal static class ExcelMapperEmitter
             {
                 { Enum: not null } => $"GetEnumName({property})",
                 { IsSupportedType: false } => $"(object{nullable}){property}",
+                { IsLink: false } => $"{property}?.OriginalString",
                 _ => property + GetDateConversion(column)
             };
-            var method = column.DateType == ExcelDateType.TimeOnly ? "SetTimeOfDay" : "SetCellValue";
+            var method = column switch
+            {
+                { DateType: ExcelDateType.TimeOnly } => "SetTimeOfDay",
+                { IsLink: true } => "SetLink",
+                _ => "SetCellValue"
+            };
             statements.Add(ParseStatement($"ExcelGenRuntime.{method}(ws, rowIndex, {column.ExcelIndex}, {value});"));
         }
 

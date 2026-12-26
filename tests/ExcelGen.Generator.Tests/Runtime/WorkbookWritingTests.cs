@@ -166,6 +166,58 @@ public class WorkbookWritingTests
         Assert.Equal(21, sheet.Cell(1, 2).Style.NumberFormat.NumberFormatId);
     }
 
+    [Theory]
+    [InlineData("https://example.com/a?b=1&c=%20d", "HYPERLINK(\"https://example.com/a?b=1&c=%20d\")")]
+    [InlineData("mailto:info@example.com", "HYPERLINK(\"mailto:info@example.com\")")]
+    [InlineData("https://example.com/Café bar", "HYPERLINK(\"https://example.com/Caf%C3%A9%20bar\",\"https://example.com/Café bar\")")]
+    [InlineData("https://example.com/\")&A1&(\"", "HYPERLINK(\"https://example.com/%22)&A1&(%22\",\"https://example.com/\"\")&A1&(\"\"\")")]
+    public void Web_and_email_addresses_can_be_clicked(string address, string formula)
+    {
+        using var file = Write(worksheet =>
+        {
+            ExcelGenRuntime.SetLink(worksheet, 1, 1, new Uri(address));
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 2, (object)new Uri(address));
+            ExcelGenRuntime.SetLink(worksheet, 1, 3, null);
+        });
+
+        var sheet = file.Worksheet(1);
+        foreach (var cell in new[] { sheet.Cell(1, 1), sheet.Cell(1, 2) })
+        {
+            Assert.Equal(formula, cell.FormulaA1);
+            Assert.Equal(address, cell.CachedValue.GetText());
+            Assert.Equal(XLFontUnderlineValues.Single, cell.Style.Font.Underline);
+        }
+
+        Assert.True(sheet.Cell(1, 3).IsEmpty());
+    }
+
+    [Theory]
+    [InlineData("/orders/1")]
+    [InlineData("file:///C:/Windows/notepad.exe")]
+    [InlineData(@"\\server\share\file.docx")]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("ftp://example.com/file")]
+    public void Other_addresses_are_written_as_text(string address)
+    {
+        using var file = Write(worksheet => ExcelGenRuntime.SetLink(worksheet, 1, 1, new Uri(address, UriKind.RelativeOrAbsolute)));
+
+        var cell = file.Worksheet(1).Cell(1, 1);
+        Assert.False(cell.HasFormula);
+        Assert.Equal(address, cell.GetString());
+        Assert.Equal(XLFontUnderlineValues.None, cell.Style.Font.Underline);
+    }
+
+    [Theory]
+    [InlineData(255, true)]
+    [InlineData(256, false)]
+    public void Only_addresses_that_fit_in_a_formula_can_be_clicked(int length, bool isLink)
+    {
+        var address = "https://example.com/".PadRight(length, 'a');
+        using var file = Write(worksheet => ExcelGenRuntime.SetLink(worksheet, 1, 1, new Uri(address)));
+
+        Assert.Equal(isLink, file.Worksheet(1).Cell(1, 1).HasFormula);
+    }
+
     [Fact]
     public void Times_are_written_as_elapsed_time()
     {

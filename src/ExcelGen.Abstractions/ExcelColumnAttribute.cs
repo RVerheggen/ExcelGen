@@ -55,4 +55,9 @@ public sealed class ExcelColumnAttribute : Attribute
     /// Defaults to inheriting the worksheet-level setting.
     /// </summary>
     public WrapText WrapText { get; set; } = WrapText.Inherit;
+
+    /// <summary>
+    /// Whether the web or email address of a <see cref="Uri"/> can be clicked. Has no effect on other types.
+    /// </summary>
+    public bool IsLink { get; set; } = true;
 }

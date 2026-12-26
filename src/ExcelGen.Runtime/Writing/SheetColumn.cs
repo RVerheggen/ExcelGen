@@ -20,6 +20,7 @@ internal sealed class SheetColumn
     public const string ElapsedTimeSample = "000:00:00";
 
     private CellStart? _timeOfDay;
+    private CellStart? _link;
     private NumberFormatMeasurer? _measurer;
     private FontMetrics? _dataFont;
     private FontMetrics? _headerFont;
@@ -62,6 +63,15 @@ internal sealed class SheetColumn
     // Few columns need this one, so other columns do not pay for it.
     public CellStart GetTimeOfDay(CellStyle sheetStyle, StyleTable styles) =>
         _timeOfDay ??= GetDefaultFormat(GetStyle(sheetStyle), TimeOfDayFormat, styles);
+
+    public CellStart GetLink(CellStyle sheetStyle, StyleTable styles)
+    {
+        if (_link != null)
+            return _link;
+
+        var style = GetStyle(sheetStyle);
+        return _link = CellStart.Get(styles.GetIndex(style with { Font = style.Font with { IsLink = true } }));
+    }
 
     public void MeasureText(string text, bool isHeader) =>
         AddWidth((isHeader ? HeaderFont : DataFont).Measure(text));

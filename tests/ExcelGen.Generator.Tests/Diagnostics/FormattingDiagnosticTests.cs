@@ -103,7 +103,8 @@ public class FormattingDiagnosticTests
     [InlineData("DateOnly")]
     [InlineData("TimeOnly")]
     [InlineData("DateTimeOffset")]
-    public void Only_the_date_and_time_types_of_the_system_are_supported(string typeName)
+    [InlineData("Uri")]
+    public void Only_the_types_of_the_system_are_supported(string typeName)
     {
         var result = GeneratorTestHarness.Run($$"""
             using ExcelGen.Abstractions;

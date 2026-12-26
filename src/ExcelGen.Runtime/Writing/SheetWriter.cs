@@ -40,6 +40,8 @@ internal sealed class SheetWriter
     private static readonly byte[] NextRowStart = Encoding.ASCII.GetBytes("</row><row r=\"");
     private static readonly byte[] RowStartEnd = Encoding.ASCII.GetBytes("\">");
     private static readonly byte[] ValueEnd = Encoding.ASCII.GetBytes("</v></c>");
+    private static readonly byte[] LinkTextSeparator = Encoding.ASCII.GetBytes("\",\"");
+    private static readonly byte[] LinkFormulaEnd = Encoding.ASCII.GetBytes("\")</f><v>");
     private static readonly byte[] SpacedTextEnd = Encoding.ASCII.GetBytes("</t></is></c>");
 
     private readonly string _name;
@@ -157,6 +159,33 @@ internal sealed class SheetWriter
     public void WriteText(int row, int column, string text)
     {
         WriteText(BeginCell(row, column), text, isHeader: false);
+    }
+
+    public void WriteLink(int row, int column, Uri value)
+    {
+        var text = value.OriginalString;
+        var address = LinkTarget.Get(value);
+        var quotedText = text.IndexOf('"') < 0 ? text : text.Replace("\"", "\"\"");
+        if (address == null || quotedText.Length > LinkTarget.MaximumLength)
+        {
+            WriteText(row, column, text);
+            return;
+        }
+
+        var target = BeginCell(row, column);
+        _writer.Write(target.GetLink(_sheetStyle, _styles).Link);
+        XmlText.Write(_writer, address);
+        if (!ReferenceEquals(address, text))
+        {
+            _writer.Write(LinkTextSeparator);
+            XmlText.Write(_writer, quotedText);
+        }
+
+        _writer.Write(LinkFormulaEnd);
+        XmlText.Write(_writer, text);
+        _writer.Write(ValueEnd);
+        if (ShouldMeasure(target))
+            target.MeasureText(text, isHeader: false);
     }
 
     public void WriteNumber(int row, int column, long value)
