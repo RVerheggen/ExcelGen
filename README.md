@@ -61,7 +61,7 @@ workbook.SaveAs("library.xlsx");
 ### Formatting
 
 ```csharp
-[ExcelClass(AutoSizeColumns = true, FontName = "Arial", HeaderBackgroundColor = "#DDEBF7")]
+[ExcelClass(AutoSizeColumns = true, FreezeHeader = true, AutoFilter = true, HeaderBackgroundColor = "#DDEBF7")]
 public class Book
 {
     [ExcelColumn(Order = 1, Width = 40, WrapText = WrapText.Wrap)]

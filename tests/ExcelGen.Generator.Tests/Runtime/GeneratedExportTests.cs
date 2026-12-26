@@ -101,6 +101,62 @@ public sealed class GeneratedExportTests
         Assert.True(sheet.Column(3).Width > sheet.Column(2).Width);
     }
 
+    [Theory]
+    [InlineData("new List<Row> { new(), new(), new() }", 4)]
+    [InlineData("new List<Row>()", 1)]
+    [InlineData("Enumerable.Repeat(new Row(), 2).Select(row => row)", 3)]
+    public void The_header_can_stay_visible_and_get_filter_buttons(string items, int lastRow)
+    {
+        using var file = Export("""
+            [ExcelClass(FreezeHeader = true, AutoFilter = true, AutoSizeColumns = true, AllowOrderGaps = true)] public class Row
+            {
+                [ExcelColumn(Order = 2)] public int Id { get; set; }
+                [ExcelColumn(Order = 4)] public string Name { get; set; } = "x";
+            }
+            """, items + ".ToExcel()");
+
+        var sheet = file.Worksheet(1);
+        Assert.Equal(1, sheet.SheetView.SplitRow);
+        Assert.Equal(0, sheet.SheetView.SplitColumn);
+        Assert.Equal($"B1:D{lastRow}", sheet.AutoFilter.Range.RangeAddress.ToString());
+    }
+
+    [Fact]
+    public void Headers_are_not_frozen_or_filtered_by_default()
+    {
+        using var file = Export(
+            "[ExcelClass] public class Row { [ExcelColumn] public int Id { get; set; } }",
+            "new[] { new Row() }.ToExcel()");
+
+        Assert.Equal(0, file.Worksheet(1).SheetView.SplitRow);
+        Assert.False(file.Worksheet(1).AutoFilter.IsEnabled);
+    }
+
+    [Fact]
+    public void Automatic_sizing_leaves_room_for_filter_buttons_in_the_header_only()
+    {
+        const string Properties = """
+            [ExcelColumn(ColumnName = "Long header")] public int Header { get; set; }
+            [ExcelColumn(ColumnName = "Long header ", HorizontalAlignment = ExcelHorizontalAlignment.Center)] public int Centered { get; set; }
+            [ExcelColumn(ColumnName = "a")] public string Data { get; set; } = "A much longer value";
+            """;
+        using var file = Export($$"""
+            [ExcelClass(AutoSizeColumns = true)] public class Plain { {{Properties}} }
+            [ExcelClass(AutoSizeColumns = true, AutoFilter = true)] public class Filtered { {{Properties}} }
+            """, """
+            Create(workbook =>
+            {
+                workbook.AddSheet("Plain", new[] { new Plain() });
+                workbook.AddSheet("Filtered", new[] { new Filtered() });
+            })
+            """);
+
+        double Extra(int column) => file.Worksheet("Filtered").Column(column).Width - file.Worksheet("Plain").Column(column).Width;
+        Assert.InRange(Extra(1), 2, 3.5);
+        Assert.InRange(Extra(2), 4.5, 6);
+        Assert.Equal(0, Extra(3), 3);
+    }
+
     [Fact]
     public void Lists_of_derived_classes_use_the_closest_model()
     {
@@ -211,6 +267,7 @@ public sealed class GeneratedExportTests
         var result = GeneratorTestHarness.Run($$"""
             using System;
             using System.Collections.Generic;
+            using System.Linq;
             using ExcelGen.Abstractions;
             using ExcelGen.Runtime;
             namespace Demo;

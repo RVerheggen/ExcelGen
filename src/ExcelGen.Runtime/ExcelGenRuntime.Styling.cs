@@ -30,4 +30,15 @@ public static partial class ExcelGenRuntime
         Unwrap(worksheet).SetHeaderFill(
             string.Format(CultureInfo.InvariantCulture, "FF{0:X2}{1:X2}{2:X2}", r, g, b),
             lastColIndex);
+
+    /// <summary>
+    /// Keep the first row visible while scrolling.
+    /// </summary>
+    public static void FreezeHeaderRow(ExcelWorksheet worksheet) => Unwrap(worksheet).FreezeHeaderRow();
+
+    /// <summary>
+    /// Add buttons to the first row that filter and sort the rows below it.
+    /// </summary>
+    public static void EnableAutoFilter(ExcelWorksheet worksheet, int firstColIndex, int lastColIndex) =>
+        Unwrap(worksheet).EnableAutoFilter(firstColIndex, lastColIndex);
 }

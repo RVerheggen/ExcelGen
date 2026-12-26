@@ -20,6 +20,8 @@ public class ReportRow
 Property | Status | Description
 ---------|--------|------------
 AutoSizeColumns | Supported | Automatically size columns to their widest header or value
+FreezeHeader | Supported | Keep the header row visible while scrolling
+AutoFilter | Supported | Add buttons to the header row to filter and sort the rows. `AutoSizeColumns` leaves room for them
 FontName | Supported | Set the worksheet font name when explicitly configured
 FontSize | Supported | Set a positive worksheet font size when explicitly configured
 HeaderBackgroundColor | Supported | Set the header background using `#RRGGBB`
