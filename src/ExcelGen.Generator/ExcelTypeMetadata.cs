@@ -50,8 +50,17 @@ internal static class ExcelTypeMetadata
                    SpecialType.System_Double or
                    SpecialType.System_Decimal ||
                type.TypeKind == TypeKind.Enum ||
-               GetDateType(type) != ExcelDateType.None;
+               GetDateType(type) != ExcelDateType.None ||
+               IsUri(type);
     }
+
+    public static bool IsUri(ITypeSymbol type) =>
+        type is
+        {
+            Name: "Uri",
+            IsReferenceType: true,
+            ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true }
+        };
 
     public static bool TryGetNullableUnderlyingType(ITypeSymbol type, out ITypeSymbol? underlyingType)
     {

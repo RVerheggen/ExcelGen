@@ -120,6 +120,16 @@ public static partial class ExcelGenRuntime
     }
 
     /// <summary>
+    /// Writes a web or email address that can be clicked. Other addresses, and those longer than 255 characters,
+    /// are written as text.
+    /// </summary>
+    public static void SetLink(ExcelWorksheet worksheet, int row, int col, Uri? value)
+    {
+        if (value != null)
+            Unwrap(worksheet).WriteLink(row, col, value);
+    }
+
+    /// <summary>
     /// Writes enums and property types without a dedicated overload. Unknown types are written as text.
     /// </summary>
     public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, object? value)
@@ -140,6 +150,7 @@ public static partial class ExcelGenRuntime
             case DateTime date: SetCellValue(worksheet, row, col, date); break;
             case DateTimeOffset date: SetCellValue(worksheet, row, col, date.DateTime); break;
             case TimeSpan time: SetCellValue(worksheet, row, col, time); break;
+            case Uri link: SetLink(worksheet, row, col, link); break;
 #if NET8_0_OR_GREATER
             case DateOnly date: SetCellValue(worksheet, row, col, date.ToDateTime(TimeOnly.MinValue)); break;
             case TimeOnly time: SetTimeOfDay(worksheet, row, col, time.ToTimeSpan()); break;

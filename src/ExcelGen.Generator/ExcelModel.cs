@@ -54,5 +54,8 @@ internal sealed record ExcelModel(
             ExcelTypeMetadata.GetColumnEnumArgument(column.Property, "VerticalAlignment"),
             ExcelTypeMetadata.GetColumnEnumArgument(column.Property, "WrapText"),
             ExcelTypeMetadata.TryGetNullableUnderlyingType(column.Property.Type, out _),
+            ExcelTypeMetadata.IsUri(column.Property.Type)
+                ? !bool.TryParse(ExcelTypeMetadata.GetColumnArgument(column.Property, "IsLink"), out var isLink) || isLink
+                : null,
             ExcelTypeMetadata.GetDateType(column.Property.Type));
 }

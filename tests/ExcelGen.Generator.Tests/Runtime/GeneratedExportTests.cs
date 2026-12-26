@@ -67,6 +67,48 @@ public sealed class GeneratedExportTests
     }
 
     [Fact]
+    public void Uri_properties_become_links_with_the_style_of_their_column()
+    {
+        using var file = Export("""
+            [ExcelClass(AutoSizeColumns = true, FontName = "Arial", FontSize = 12)] public class Row
+            {
+                [ExcelColumn(HorizontalAlignment = ExcelHorizontalAlignment.Right)] public Uri Site { get; set; } = new Uri("https://example.com/a-long-address");
+                [ExcelColumn] public Uri? Empty { get; set; }
+                [ExcelColumn] public string Text { get; set; } = "https://example.com/a-long-address";
+            }
+            """, "new[] { new Row() }.ToExcel()");
+
+        var sheet = file.Worksheet(1);
+        var cell = sheet.Cell(2, 1);
+        Assert.Equal("HYPERLINK(\"https://example.com/a-long-address\")", cell.FormulaA1);
+        Assert.Equal("Arial", cell.Style.Font.FontName);
+        Assert.Equal(12, cell.Style.Font.FontSize);
+        Assert.Equal(ClosedXML.Excel.XLAlignmentHorizontalValues.Right, cell.Style.Alignment.Horizontal);
+        Assert.Equal(sheet.Column(3).Width, sheet.Column(1).Width);
+        Assert.True(sheet.Cell(2, 2).IsEmpty());
+    }
+
+    [Fact]
+    public void Links_can_be_turned_off_for_a_column()
+    {
+        using var file = Export("""
+            [ExcelClass] public class Row
+            {
+                [ExcelColumn(IsLink = false)] public Uri Site { get; set; } = new Uri("https://example.com/Café");
+                [ExcelColumn(IsLink = false)] public Uri? Empty { get; set; }
+                [ExcelColumn(IsLink = true)] public Uri Link { get; set; } = new Uri("https://example.com");
+            }
+            """, "new[] { new Row() }.ToExcel()");
+
+        var row = file.Worksheet(1).Row(2);
+        Assert.False(row.Cell(1).HasFormula);
+        Assert.Equal("https://example.com/Café", row.Cell(1).GetString());
+        Assert.Equal(ClosedXML.Excel.XLFontUnderlineValues.None, row.Cell(1).Style.Font.Underline);
+        Assert.True(row.Cell(2).IsEmpty());
+        Assert.True(row.Cell(3).HasFormula);
+    }
+
+    [Fact]
     public void Missing_dates_and_times_give_empty_cells()
     {
         using var file = Export("""

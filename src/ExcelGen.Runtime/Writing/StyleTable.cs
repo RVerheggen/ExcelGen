@@ -88,9 +88,11 @@ internal sealed class StyleTable
         foreach (var font in _fonts)
         {
             writer.Write(font.Bold ? "<font><b/>" : "<font>");
+            if (font.IsLink)
+                writer.Write("<u/>");
             writer.Write("<sz val=\"");
             writer.Write(font.Size);
-            writer.Write("\"/><name val=\"");
+            writer.Write(font.IsLink ? "\"/><color rgb=\"FF0563C1\"/><name val=\"" : "\"/><name val=\"");
             XmlText.Write(writer, font.Name);
             writer.Write("\"/></font>");
         }
