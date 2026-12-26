@@ -6,6 +6,8 @@
         <LangVersion>latest</LangVersion>
         <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
         <IsRoslynAnalyzer>true</IsRoslynAnalyzer>
+        <!-- A message that is missing from the AnalyzerReleases files, changed after a release, or listed incorrectly. -->
+        <WarningsAsErrors>$(WarningsAsErrors);RS2000;RS2001;RS2007</WarningsAsErrors>
     </PropertyGroup>
 
     <ItemGroup>
@@ -15,5 +17,7 @@
             .NET 8 SDK and later.
         -->
         <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.3.1" PrivateAssets="all" />
+        <!-- Checks the lists of compiler messages in the AnalyzerReleases files. -->
+        <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" PrivateAssets="all" />
     </ItemGroup>
 </Project>
