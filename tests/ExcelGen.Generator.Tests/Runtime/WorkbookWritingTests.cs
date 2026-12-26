@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Reflection;
+using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using ClosedXML.Excel;
@@ -133,6 +135,35 @@ public class WorkbookWritingTests
         Assert.All(Enumerable.Range(1, 3), column =>
             Assert.Equal(expected, file.Worksheet(1).Cell(1, column).Style.Fill.BackgroundColor));
         Assert.NotEqual(expected, file.Worksheet(1).Cell(1, 4).Style.Fill.BackgroundColor);
+    }
+
+    [Fact]
+    public void Moments_with_an_offset_stored_as_objects_keep_their_own_date_and_time()
+    {
+        using var file = Write(worksheet => ExcelGenRuntime.SetCellValue(
+            worksheet, 1, 1, (object)new DateTimeOffset(2024, 12, 24, 14, 0, 0, TimeSpan.FromHours(2))));
+
+        Assert.Equal(new DateTime(2024, 12, 24, 14, 0, 0), file.Worksheet(1).Cell(1, 1).GetDateTime());
+    }
+
+    [Fact]
+    public void Dates_and_times_of_day_stored_as_objects_stay_dates_and_times()
+    {
+        var framework = typeof(ExcelGenRuntime).Assembly.GetCustomAttribute<TargetFrameworkAttribute>()!.FrameworkName;
+        Assert.SkipWhen(
+            framework.StartsWith(".NETStandard", StringComparison.Ordinal),
+            "The build for older frameworks does not know these types.");
+
+        using var file = Write(worksheet =>
+        {
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 1, (object)new DateOnly(2024, 12, 24));
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 2, (object)new TimeOnly(12, 0));
+        });
+
+        var sheet = file.Worksheet(1);
+        Assert.Equal(new DateTime(2024, 12, 24), sheet.Cell(1, 1).GetDateTime());
+        Assert.Equal(0.5, sheet.Cell(1, 2).Value.GetUnifiedNumber());
+        Assert.Equal(21, sheet.Cell(1, 2).Style.NumberFormat.NumberFormatId);
     }
 
     [Fact]

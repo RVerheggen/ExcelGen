@@ -205,6 +205,13 @@ internal sealed class SheetWriter
         EndDate(target, value.TotalDays, _writer.Write(value.TotalDays), sample);
     }
 
+    public void WriteTimeOfDay(int row, int column, TimeSpan value)
+    {
+        var target = BeginCell(row, column);
+        _writer.Write(target.GetTimeOfDay(_sheetStyle, _styles).Number);
+        EndDate(target, value.TotalDays, _writer.Write(value.TotalDays), SheetColumn.TimeOfDaySample);
+    }
+
     /// <summary>
     /// Finishes the worksheet. No cells can be written afterwards.
     /// </summary>

@@ -58,10 +58,15 @@ Type | In Excel
 `bool` | TRUE or FALSE
 `byte`, `short`, `int`, `long`, `float`, `double`, `decimal` | Number
 `DateTime` | Date, or date and time when the value has a time
+`DateTimeOffset` | Its own date and time, without the offset: `14:00 +02:00` shows as `14:00`
+`DateOnly` | Date
+`TimeOnly` | Time of day, such as `13:30:00`
 `TimeSpan` | Elapsed time as `[h]:mm:ss`, so 26 hours shows as `26:00:00`
 Enums | The name of the value
 
 The nullable versions are supported too, and `null` gives an empty cell. Other types produce `EXCELGEN003` and are written as text where Excel has no matching type.
+
+Excel cannot store time zones. To compare `DateTimeOffset` values with different offsets, convert them to the same one before exporting, for example with `ToUniversalTime`.
 
 Excel cannot show negative times: a negative `TimeSpan` appears as `####`. Export `TotalHours` or `TotalMinutes` as a number if values can be negative.
 
@@ -91,7 +96,7 @@ An explicit `Width` always wins over `AutoSizeColumns`, and hidden columns keep 
 
 ### Default widths
 
-Without `AutoSizeColumns` or `Width`, columns get Excel's normal width. `DateTime` and `TimeSpan` columns become wider when they need it, because Excel shows `####` for dates that do not fit.
+Without `AutoSizeColumns` or `Width`, columns get Excel's normal width. Date and time columns become wider when they need it, because Excel shows `####` for dates that do not fit.
 
 ### Automatic sizing
 

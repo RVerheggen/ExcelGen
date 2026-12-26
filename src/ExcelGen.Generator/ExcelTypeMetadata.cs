@@ -45,10 +45,9 @@ internal static class ExcelTypeMetadata
                    SpecialType.System_Int64 or
                    SpecialType.System_Single or
                    SpecialType.System_Double or
-                   SpecialType.System_Decimal or
-                   SpecialType.System_DateTime ||
+                   SpecialType.System_Decimal ||
                type.TypeKind == TypeKind.Enum ||
-               IsTimeSpan(type);
+               GetDateType(type) != ExcelDateType.None;
     }
 
     public static bool TryGetNullableUnderlyingType(ITypeSymbol type, out ITypeSymbol? underlyingType)
@@ -72,20 +71,33 @@ internal static class ExcelTypeMetadata
             SpecialType.System_Int64 or
             SpecialType.System_Single or
             SpecialType.System_Double or
-            SpecialType.System_Decimal or
-            SpecialType.System_DateTime ||
-        IsTimeSpan(type);
+            SpecialType.System_Decimal ||
+        GetDateType(type) != ExcelDateType.None;
 
-    public static bool IsDateTime(ITypeSymbol type) =>
-        WithoutNullable(type).SpecialType == SpecialType.System_DateTime;
+    /// <summary>Recognizes types by name, because older frameworks do not have all of them.</summary>
+    public static ExcelDateType GetDateType(ITypeSymbol type)
+    {
+        if (TryGetNullableUnderlyingType(type, out var underlyingType))
+            type = underlyingType!;
+        if (type is not
+            {
+                IsValueType: true,
+                ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true }
+            })
+        {
+            return ExcelDateType.None;
+        }
 
-    public static bool IsElapsedTime(ITypeSymbol type) => IsTimeSpan(WithoutNullable(type));
-
-    private static ITypeSymbol WithoutNullable(ITypeSymbol type) =>
-        TryGetNullableUnderlyingType(type, out var underlyingType) ? underlyingType! : type;
-
-    private static bool IsTimeSpan(ITypeSymbol type) =>
-        type is { Name: "TimeSpan", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } };
+        return type.Name switch
+        {
+            "DateTime" => ExcelDateType.DateTime,
+            "DateTimeOffset" => ExcelDateType.DateTimeOffset,
+            "DateOnly" => ExcelDateType.DateOnly,
+            "TimeOnly" => ExcelDateType.TimeOnly,
+            "TimeSpan" => ExcelDateType.TimeSpan,
+            _ => ExcelDateType.None
+        };
+    }
 
     public static string? GetClassArgument(INamedTypeSymbol type, string name)
     {

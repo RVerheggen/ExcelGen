@@ -73,6 +73,18 @@ public static partial class ExcelGenRuntime
             isElapsedTime ? SheetColumn.ElapsedTimeSample : SheetColumn.DateTimeSample;
 
     /// <summary>
+    /// Like <see cref="ReserveDateWidth"/>, for dates that never have a time.
+    /// </summary>
+    public static void ReserveDateOnlyWidth(ExcelWorksheet worksheet, int col) =>
+        Unwrap(worksheet).ConfigureColumn(col).DateSample = SheetColumn.DateOnlySample;
+
+    /// <summary>
+    /// Like <see cref="ReserveDateWidth"/>, for times of day.
+    /// </summary>
+    public static void ReserveTimeOfDayWidth(ExcelWorksheet worksheet, int col) =>
+        Unwrap(worksheet).ConfigureColumn(col).DateSample = SheetColumn.TimeOfDaySample;
+
+    /// <summary>
     /// Size columns without an explicit width to fit the cells written to them.
     /// </summary>
     public static void EnableColumnAutoSize(ExcelWorksheet worksheet) => Unwrap(worksheet).EnableAutoSize();

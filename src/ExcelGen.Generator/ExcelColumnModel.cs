@@ -15,5 +15,5 @@ internal sealed record ExcelColumnModel(
     int? HorizontalAlignment,
     int? VerticalAlignment,
     int? WrapText,
-    bool IsDate,
-    bool IsTime);
+    bool IsNullable,
+    ExcelDateType DateType);

@@ -46,6 +46,6 @@ internal sealed record ExcelModel(
             ExcelTypeMetadata.GetColumnEnumArgument(column.Property, "HorizontalAlignment"),
             ExcelTypeMetadata.GetColumnEnumArgument(column.Property, "VerticalAlignment"),
             ExcelTypeMetadata.GetColumnEnumArgument(column.Property, "WrapText"),
-            ExcelTypeMetadata.IsDateTime(column.Property.Type),
-            ExcelTypeMetadata.IsElapsedTime(column.Property.Type));
+            ExcelTypeMetadata.TryGetNullableUnderlyingType(column.Property.Type, out _),
+            ExcelTypeMetadata.GetDateType(column.Property.Type));
 }
