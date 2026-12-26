@@ -17,9 +17,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\ExcelGen.Abstractions\ExcelGen.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\ExcelGen.Generator\ExcelGen.Generator.csproj" />
     <!-- Use -p:TestedRuntime=netstandard2.0 to test the build for older frameworks. -->
-    <ProjectReference Include="..\..\src\ExcelGen.Runtime\ExcelGen.Runtime.csproj" SetTargetFramework="TargetFramework=$(TestedRuntime)" />
+    <ProjectReference Include="..\..\src\ExcelGen\ExcelGen.csproj" SetTargetFramework="TargetFramework=$(TestedRuntime)" />
   </ItemGroup>
 </Project>

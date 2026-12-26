@@ -1,10 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
-using ExcelGen.Abstractions;
-using ExcelGen.Runtime;
+using ExcelGen;
 using ExcelGen.Samples;
-
-// for WorkbookFactory + ExcelGenRuntime.SaveAs extension
 
 List<Person> people =
 [
@@ -24,11 +21,10 @@ List<Book> books =
 
 // people.ToExcel().SaveAs("people2.xlsx");
 
-var wb = WorkbookFactory.Create();           // returns ExcelWorkbook (public wrapper)
-// This method will be generated into this project by the generator:
+var wb = new ExcelWorkbook();
+// The generator adds these methods to this project.
 wb.AddSheet("People", people);
 wb.AddSheet("Books", books);
 
-// Save via runtime helper (extension method SaveAs exists)
 wb.SaveAs("people.xlsx");
 Console.WriteLine("Saved people.xlsx");

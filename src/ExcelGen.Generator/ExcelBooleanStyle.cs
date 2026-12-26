@@ -1,7 +1,7 @@
 namespace ExcelGen.Generator;
 
 /// <summary>
-/// The values of <c>ExcelGen.Abstractions.BooleanStyle</c>, which the generator does not reference.
+/// The values of <c>ExcelBooleanStyle</c> in the ExcelGen project, which the generator does not reference.
 /// </summary>
 internal enum ExcelBooleanStyle
 {

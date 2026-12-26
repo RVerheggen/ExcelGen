@@ -1,6 +1,6 @@
 using System.Reflection;
 using System.Runtime.Loader;
-using ExcelGen.Abstractions;
+using ExcelGen;
 
 namespace ExcelGen.Generator.Tests;
 
@@ -13,8 +13,7 @@ public class EnumGenerationTests
             using System;
             using System.Collections.Generic;
             using System.Linq;
-            using ExcelGen.Abstractions;
-            using ExcelGen.Runtime;
+            using ExcelGen;
             namespace Demo;
             public enum Plain { First, @class, [Obsolete("old", true)] Old }
             [Flags] public enum Access : byte { None = 0, Read = 1, Write = 2, All = 3, Extra = 8 }
@@ -119,7 +118,7 @@ public class EnumGenerationTests
         const string Status = "public enum Status { [System.ComponentModel.DataAnnotations.Display(Name = \"Old\")] Active }";
         var result = GeneratorTestHarness.RunAfterEdit(
             [
-                "using ExcelGen.Abstractions; [ExcelClass] public class Row { [ExcelColumn] public Status Status { get; set; } }",
+                "using ExcelGen; [ExcelClass] public class Row { [ExcelColumn] public Status Status { get; set; } }",
                 Status
             ],
             editedSource: 1,
@@ -149,8 +148,7 @@ public class EnumGenerationTests
             using System;
             using System.ComponentModel.DataAnnotations;
             using System.Linq;
-            using ExcelGen.Abstractions;
-            using ExcelGen.Runtime;
+            using ExcelGen;
             [ExcelClass] public class Row { [ExcelColumn] public {{type}}? Value { get; set; } }
             public static class Program
             {

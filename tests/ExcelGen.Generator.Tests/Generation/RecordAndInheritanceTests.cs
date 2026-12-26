@@ -82,14 +82,14 @@ public class RecordAndInheritanceTests
         var result = Run("""
             public class Entity
             {
-                [ExcelColumn(ColumnName = "Base code")] public virtual string Code { get; set; } = "";
-                [ExcelColumn(ColumnName = "Base label")] public virtual string Label { get; set; } = "";
+                [ExcelColumn(Name = "Base code")] public virtual string Code { get; set; } = "";
+                [ExcelColumn(Name = "Base label")] public virtual string Label { get; set; } = "";
             }
             [ExcelClass] public class Person : Entity
             {
                 [ExcelColumn] public int Age { get; set; }
                 public override string Code { set { } }
-                [ExcelColumn(ColumnName = "New label")] public override string Label { get; set; } = "";
+                [ExcelColumn(Name = "New label")] public override string Label { get; set; } = "";
             }
             """);
 
@@ -131,7 +131,7 @@ public class RecordAndInheritanceTests
     public void Inherits_and_validates_columns_from_another_project(bool useCompilationReference)
     {
         var library = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             namespace Lib;
             public class Valid { [ExcelColumn] public int Id { get; set; } }
             public class Invalid { [ExcelColumn(Width = -1)] public int Id { get; set; } }
@@ -141,7 +141,7 @@ public class RecordAndInheritanceTests
             : library.ToReference();
 
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             namespace App;
             [ExcelClass] public class Good : Lib.Valid { [ExcelColumn] public string Name { get; set; } = ""; }
             [ExcelClass] public class Bad : Lib.Invalid { }
@@ -154,7 +154,7 @@ public class RecordAndInheritanceTests
     }
 
     private static GeneratorTestContext Run(string declarations) =>
-        GeneratorTestHarness.Run($"using ExcelGen.Abstractions; namespace Demo; {declarations}");
+        GeneratorTestHarness.Run($"using ExcelGen; namespace Demo; {declarations}");
 
     private static string[] Columns(GeneratorTestContext result, string typeName) =>
         Regex.Matches(

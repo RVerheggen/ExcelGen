@@ -14,7 +14,6 @@
   <Folder Name="/Tests/">
     <Project Path="tests/ExcelGen.Generator.Tests/ExcelGen.Generator.Tests.csproj" />
   </Folder>
-  <Project Path="src/ExcelGen.Abstractions/ExcelGen.Abstractions.csproj" />
-  <Project Path="src/ExcelGen.Runtime/ExcelGen.Runtime.csproj" />
+  <Project Path="src/ExcelGen/ExcelGen.csproj" />
   <Project Path="src/ExcelGen.Samples/ExcelGen.Samples.csproj" />
 </Solution>

@@ -1,7 +1,6 @@
 // Built by test-package.ps1 against the packed ExcelGen package. Keep the syntax compatible with the .NET 8 SDK (C# 12).
 using System.IO.Compression;
-using ExcelGen.Abstractions;
-using ExcelGen.Runtime;
+using ExcelGen;
 
 var orders = new List<Order> { new(7, "Widget", DayOfWeek.Friday) { Date = new DateTime(2020, 1, 2) } };
 var workbook = orders.ToExcel();
@@ -31,7 +30,7 @@ public abstract record Entity([property: ExcelColumn] int Id);
 [ExcelClass(AutoSizeColumns = true)]
 public record Order(
     int Id,
-    [property: ExcelColumn(ColumnName = "Product name")] string Product,
+    [property: ExcelColumn(Name = "Product name")] string Product,
     [property: ExcelColumn] DayOfWeek Day) : Entity(Id)
 {
     [ExcelColumn]

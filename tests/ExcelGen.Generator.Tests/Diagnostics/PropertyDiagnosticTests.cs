@@ -10,7 +10,7 @@ public class PropertyDiagnosticTests
     public void Reports_invalid_annotated_property_shapes(string property)
     {
         var result = GeneratorTestHarness.Run($$"""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Person
             {
                 {{property}}

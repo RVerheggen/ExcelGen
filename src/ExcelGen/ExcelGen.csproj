@@ -11,7 +11,7 @@
         <MeziantouPolyfill_IncludedPolyfills>T:System.Runtime.CompilerServices.IsExternalInit</MeziantouPolyfill_IncludedPolyfills>
     </PropertyGroup>
 
-    <!-- The ExcelGen package: runtime and abstractions in lib, the generator in analyzers. -->
+    <!-- The ExcelGen package: this project in lib, the generator in analyzers. -->
     <PropertyGroup>
         <IsPackable>true</IsPackable>
         <PackageId>ExcelGen</PackageId>
@@ -29,13 +29,11 @@
         <RepositoryUrl>https://github.com/RVerheggen/ExcelGen</RepositoryUrl>
         <IncludeSymbols>true</IncludeSymbols>
         <SymbolPackageFormat>snupkg</SymbolPackageFormat>
-        <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);IncludeAbstractionsInPackage</TargetsForTfmSpecificBuildOutput>
         <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);IncludeGeneratorInPackage</TargetsForTfmSpecificContentInPackage>
     </PropertyGroup>
 
     <ItemGroup>
         <!-- PrivateAssets prevents dependencies on packages that do not exist. -->
-        <ProjectReference Include="..\ExcelGen.Abstractions\ExcelGen.Abstractions.csproj" PrivateAssets="all" />
         <ProjectReference Include="..\ExcelGen.Generator\ExcelGen.Generator.csproj"
                           PrivateAssets="all"
                           ReferenceOutputAssembly="false"
@@ -44,12 +42,6 @@
         <!-- Rendered from icon.svg, because nuget.org does not accept SVG icons. -->
         <None Include="..\..\assets\icon.png" Pack="true" PackagePath="icon.png" Visible="false" />
     </ItemGroup>
-
-    <Target Name="IncludeAbstractionsInPackage" DependsOnTargets="ResolveReferences">
-        <ItemGroup>
-            <BuildOutputInPackage Include="@(ReferenceCopyLocalPaths->WithMetadataValue('ReferenceSourceTarget', 'ProjectReference'))" />
-        </ItemGroup>
-    </Target>
 
     <!-- Runs for each target framework, but the package needs the generator only once. -->
     <Target Name="IncludeGeneratorInPackage" DependsOnTargets="ResolveProjectReferences">

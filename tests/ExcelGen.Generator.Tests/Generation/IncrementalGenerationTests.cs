@@ -5,19 +5,19 @@ namespace ExcelGen.Generator.Tests;
 public class IncrementalGenerationTests
 {
     private const string Person = """
-        using ExcelGen.Abstractions;
+        using ExcelGen;
         namespace Demo;
         [ExcelClass] public class Person : Entity { [ExcelColumn] public string Name { get; set; } = ""; [ExcelColumn] public System.DayOfWeek Day { get; set; } }
         """;
 
     private const string Book = """
-        using ExcelGen.Abstractions;
+        using ExcelGen;
         namespace Demo;
         [ExcelClass] public class Book { [ExcelColumn] public string Title { get; set; } = ""; }
         """;
 
     private const string Entity = """
-        using ExcelGen.Abstractions;
+        using ExcelGen;
         namespace Demo;
         public class Entity { [ExcelColumn] public int Id { get; set; } }
         """;
@@ -61,7 +61,7 @@ public class IncrementalGenerationTests
     public void Diagnostics_follow_the_code_when_it_moves()
     {
         const string invalid = """
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Person { [ExcelColumn(Width = -1)] public string Name { get; set; } = ""; }
             """;
 
@@ -76,7 +76,7 @@ public class IncrementalGenerationTests
     public void Partial_classes_generate_one_mapper()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public partial class Person { [ExcelColumn] public string Name { get; set; } = ""; }
             [System.Obsolete] public partial class Person { [ExcelColumn] public int Age { get; set; } }
             """);

@@ -1,4 +1,4 @@
-using ExcelGen.Abstractions;
+using ExcelGen;
 using MiniExcelLib.Core.Attributes;
 using SpreadCheetah.SourceGeneration;
 

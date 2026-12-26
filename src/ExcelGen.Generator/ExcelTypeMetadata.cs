@@ -141,7 +141,7 @@ internal static class ExcelTypeMetadata
     }
 
     public static string GetColumnName(IPropertySymbol property) =>
-        GetColumnArgument(property, "ColumnName") ?? property.Name;
+        GetColumnArgument(property, "Name") ?? property.Name;
 
     public static string? GetColumnFormat(IPropertySymbol property) => GetColumnArgument(property, "Format");
 

@@ -1,4 +1,4 @@
-﻿using ExcelGen.Abstractions;
+﻿using ExcelGen;
 
 namespace ExcelGen.Samples;
 

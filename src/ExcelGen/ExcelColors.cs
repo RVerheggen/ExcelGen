@@ -1,9 +1,9 @@
-﻿namespace ExcelGen.Abstractions;
+﻿namespace ExcelGen;
 
 /// <summary>
 /// Common Excel colors as hex strings, for use in attributes or runtime.
 /// </summary>
-public static class ExcelColorConstants
+public static class ExcelColors
 {
     public const string White   = "#FFFFFF";
     public const string Black   = "#000000";

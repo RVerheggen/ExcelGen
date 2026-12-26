@@ -20,7 +20,7 @@ public class GenerationTests
     {
         var result = GeneratorTestHarness.Run("""
             using System;
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             namespace Demo;
             [ExcelClass]
             public class Person
@@ -42,12 +42,12 @@ public class GenerationTests
     {
         var result = GeneratorTestHarness.Run("""
             using System;
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             namespace Demo;
             [ExcelClass]
             public class Person
             {
-                [ExcelColumn(ColumnName = "Full Name")] public string Name { get; set; } = "";
+                [ExcelColumn(Name = "Full Name")] public string Name { get; set; } = "";
                 [ExcelColumn(Format = "dd-MM-yyyy")] public DateTime BirthDate { get; set; }
                 public string NotExported { get; set; } = "";
             }
@@ -66,7 +66,7 @@ public class GenerationTests
     public void Places_explicit_columns_before_implicit_columns()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             namespace Demo;
             [ExcelClass]
             public class Person
@@ -89,7 +89,7 @@ public class GenerationTests
     public void Generates_class_and_column_formatting_calls()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             namespace Demo;
             [ExcelClass(AutoSizeColumns = true, FontName = "Arial", FontSize = 12, HeaderBackgroundColor = "#0A141E")]
             public class Person
@@ -109,7 +109,7 @@ public class GenerationTests
     public void Unsupported_types_are_written_through_the_object_overload()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             namespace Demo;
             [ExcelClass] public class Person
             {
@@ -127,7 +127,7 @@ public class GenerationTests
     public void Generates_the_runtime_extension_and_convenience_api()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             namespace Demo;
             [ExcelClass] public class Person { [ExcelColumn] public string Name { get; set; } = ""; }
             """);
@@ -143,7 +143,7 @@ public class GenerationTests
     public void Generated_files_and_classes_are_marked_as_generated()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             namespace Demo;
             [ExcelClass] public class Person { [ExcelColumn] public string Name { get; set; } = ""; }
             """);

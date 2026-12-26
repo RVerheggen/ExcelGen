@@ -14,8 +14,7 @@
 
 
     <ItemGroup>
-        <ProjectReference Include="..\ExcelGen.Abstractions\ExcelGen.Abstractions.csproj"/>
-        <ProjectReference Include="..\ExcelGen.Runtime\ExcelGen.Runtime.csproj"/>
+        <ProjectReference Include="..\ExcelGen\ExcelGen.csproj"/>
         <ProjectReference Include="..\ExcelGen.Generator\ExcelGen.Generator.csproj"
                           OutputItemType="Analyzer"
                           ReferenceOutputAssembly="false"/>

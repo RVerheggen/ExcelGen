@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using ExcelGen.Abstractions;
 
 namespace ExcelGen.Runtime;
 
@@ -9,11 +8,11 @@ public static partial class ExcelGenRuntime
     /// <summary>
     /// Apply the default wrap-text behavior for the worksheet.
     /// </summary>
-    public static void SetWorksheetWrapText(ExcelWorksheet worksheet, WrapText wrapText) =>
+    public static void SetWorksheetWrapText(ExcelWorksheet worksheet, ExcelWrapText wrapText) =>
         Unwrap(worksheet).SetWrap(wrapText switch
         {
-            WrapText.None => false,
-            WrapText.Wrap => true,
+            ExcelWrapText.None => false,
+            ExcelWrapText.Wrap => true,
             _ => throw new ArgumentOutOfRangeException(nameof(wrapText), wrapText, "Unsupported worksheet wrap-text value")
         });
 

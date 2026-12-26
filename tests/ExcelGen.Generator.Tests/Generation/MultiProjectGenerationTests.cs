@@ -6,7 +6,7 @@ namespace ExcelGen.Generator.Tests;
 public class MultiProjectGenerationTests
 {
     private const string LibrarySource = """
-        using ExcelGen.Abstractions;
+        using ExcelGen;
         namespace Lib;
         [ExcelClass] public class Person { [ExcelColumn] public string Name { get; set; } = ""; }
         """;
@@ -23,8 +23,7 @@ public class MultiProjectGenerationTests
         // Both projects deliberately define a model called Person.
         var app = GeneratorTestHarness.Run("""
             using System.Collections.Generic;
-            using ExcelGen.Abstractions;
-            using ExcelGen.Runtime;
+            using ExcelGen;
             namespace App;
             [ExcelClass] public class Person { [ExcelColumn] public int Id { get; set; } }
             public static class Export
@@ -48,8 +47,7 @@ public class MultiProjectGenerationTests
     {
         var library = GeneratorTestHarness.Run(LibrarySource, "Lib");
         var app = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
-            using ExcelGen.Runtime;
+            using ExcelGen;
             namespace App;
             public static class Export
             {
@@ -66,8 +64,7 @@ public class MultiProjectGenerationTests
     {
         var result = GeneratorTestHarness.Run("""
             using System.Collections.Generic;
-            using ExcelGen.Abstractions;
-            using ExcelGen.Runtime;
+            using ExcelGen;
             namespace Demo;
             [ExcelClass] public class Person { [ExcelColumn] public string Name { get; set; } = ""; }
             public static class Export
@@ -95,8 +92,7 @@ public class MultiProjectGenerationTests
 
         var app = GeneratorTestHarness.Run("""
             using System.Collections.Generic;
-            using ExcelGen.Abstractions;
-            using ExcelGen.Runtime;
+            using ExcelGen;
             namespace App
             {
                 [ExcelClass] public class Book { [ExcelColumn] public int Id { get; set; } }

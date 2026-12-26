@@ -1,4 +1,4 @@
-﻿namespace ExcelGen.Abstractions;
+﻿namespace ExcelGen;
 
 /// <summary>
 /// Vertical alignment options for Excel cells.

@@ -35,7 +35,7 @@ Push-Location $PSScriptRoot
 try {
     if (-not $Package) {
         Write-Host 'Packing the current code'
-        dotnet pack ../../src/ExcelGen.Runtime --configuration Release --output $source --verbosity quiet
+        dotnet pack ../../src/ExcelGen --configuration Release --output $source --verbosity quiet
         if ($LASTEXITCODE -ne 0) { throw 'Packing ExcelGen failed.' }
     }
 

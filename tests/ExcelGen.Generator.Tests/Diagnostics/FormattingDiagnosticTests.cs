@@ -8,7 +8,7 @@ public class FormattingDiagnosticTests
     public void Reports_an_invalid_header_background_color()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass(HeaderBackgroundColor = "blue")] public class Person
             {
                 [ExcelColumn] public string Name { get; set; } = "";
@@ -24,7 +24,7 @@ public class FormattingDiagnosticTests
     {
         var result = GeneratorTestHarness.Run("""
             using System;
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Person { [ExcelColumn] public Guid Id { get; set; } }
             """);
 
@@ -38,7 +38,7 @@ public class FormattingDiagnosticTests
     {
         var result = GeneratorTestHarness.Run("""
             using System;
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             enum Status { Unknown, Active }
             [ExcelClass] public class Person
             {
@@ -63,7 +63,7 @@ public class FormattingDiagnosticTests
     public void Reports_unsupported_nullable_formatting(string propertyType, string propertyName)
     {
         var result = GeneratorTestHarness.Run($$"""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             public enum Status { Unknown, Active }
             [ExcelClass] public class Person
             {
@@ -82,7 +82,7 @@ public class FormattingDiagnosticTests
     {
         var result = GeneratorTestHarness.Run("""
             using System;
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Person
             {
                 [ExcelColumn(Format = "0.00")] public decimal? Salary { get; set; }
@@ -107,7 +107,7 @@ public class FormattingDiagnosticTests
     public void Only_the_types_of_the_system_are_supported(string typeName)
     {
         var result = GeneratorTestHarness.Run($$"""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             namespace Demo;
             public struct {{typeName}} { }
             [ExcelClass] public class Person { [ExcelColumn] public {{typeName}} Value { get; set; } }
@@ -121,7 +121,7 @@ public class FormattingDiagnosticTests
     {
         var result = GeneratorTestHarness.Run("""
             using System;
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Person
             {
                 [ExcelColumn(Format = "D")] public Guid? Id { get; set; }
@@ -138,7 +138,7 @@ public class FormattingDiagnosticTests
     public void Reports_non_positive_explicit_font_size(double fontSize)
     {
         var result = GeneratorTestHarness.Run($$"""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass(FontSize = {{fontSize}})] public class Person
             {
                 [ExcelColumn] public string Name { get; set; } = "";
@@ -154,8 +154,8 @@ public class FormattingDiagnosticTests
     public void Reports_inherit_as_an_invalid_class_wrap_text_value()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
-            [ExcelClass(WrapText = WrapText.Inherit)] public class Person
+            using ExcelGen;
+            [ExcelClass(WrapText = ExcelWrapText.Inherit)] public class Person
             {
                 [ExcelColumn] public string Name { get; set; } = "";
             }
@@ -172,14 +172,14 @@ public class FormattingDiagnosticTests
     [Theory]
     [InlineData("HorizontalAlignment = (ExcelHorizontalAlignment)8", "HorizontalAlignment", "8")]
     [InlineData("VerticalAlignment = (ExcelVerticalAlignment)5", "VerticalAlignment", "5")]
-    [InlineData("WrapText = (WrapText)2", "WrapText", "2")]
+    [InlineData("WrapText = (ExcelWrapText)2", "WrapText", "2")]
     public void Reports_invalid_column_formatting_values(
         string configuration,
         string propertyName,
         string value)
     {
         var result = GeneratorTestHarness.Run($$"""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Person
             {
                 [ExcelColumn({{configuration}})] public string Name { get; set; } = "";
@@ -199,7 +199,7 @@ public class FormattingDiagnosticTests
     public void Generates_valid_types_when_another_type_has_invalid_formatting()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class InvalidPerson
             {
                 [ExcelColumn(HorizontalAlignment = (ExcelHorizontalAlignment)99)]
@@ -208,7 +208,7 @@ public class FormattingDiagnosticTests
 
             [ExcelClass] public class ValidPerson
             {
-                [ExcelColumn(WrapText = WrapText.Wrap)]
+                [ExcelColumn(WrapText = ExcelWrapText.Wrap)]
                 public string Name { get; set; } = "";
             }
             """);
@@ -230,7 +230,7 @@ public class FormattingDiagnosticTests
     public void Reports_font_sizes_excel_cannot_open(double size, bool isReported)
     {
         var result = GeneratorTestHarness.Run($$"""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass(FontSize = {{size.ToString(System.Globalization.CultureInfo.InvariantCulture)}})]
             public class Person { [ExcelColumn] public string Name { get; set; } = ""; }
             """);
@@ -252,7 +252,7 @@ public class FormattingDiagnosticTests
     public void Reports_number_formats_excel_cannot_open(string format, bool isReported)
     {
         var result = GeneratorTestHarness.Run($$"""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Person
             {
                 [ExcelColumn(Format = {{Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(format, quote: true)}})]
@@ -268,15 +268,15 @@ public class FormattingDiagnosticTests
     }
 
     [Theory]
-    [InlineData("string", "BooleanStyle = BooleanStyle.Checkbox", "only work on bool")]
+    [InlineData("string", "BooleanStyle = ExcelBooleanStyle.Checkbox", "only work on bool")]
     [InlineData("int?", "TrueText = \"Yes\", FalseText = \"No\"", "only work on bool")]
     [InlineData("bool", "TrueText = \"Yes\"", "must both be set")]
     [InlineData("bool?", "FalseText = \"No\"", "must both be set")]
-    [InlineData("bool", "BooleanStyle = BooleanStyle.Number, TrueText = \"Yes\", FalseText = \"No\"", "cannot be combined")]
+    [InlineData("bool", "BooleanStyle = ExcelBooleanStyle.Number, TrueText = \"Yes\", FalseText = \"No\"", "cannot be combined")]
     public void Reports_boolean_settings_that_cannot_work(string propertyType, string settings, string reason)
     {
         var result = GeneratorTestHarness.Run($$"""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Row { [ExcelColumn({{settings}})] public {{propertyType}} Value { get; set; } }
             """);
 
@@ -288,8 +288,8 @@ public class FormattingDiagnosticTests
     public void Reports_an_unknown_boolean_style()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
-            [ExcelClass] public class Row { [ExcelColumn(BooleanStyle = (BooleanStyle)9)] public bool Value { get; set; } }
+            using ExcelGen;
+            [ExcelClass] public class Row { [ExcelColumn(BooleanStyle = (ExcelBooleanStyle)9)] public bool Value { get; set; } }
             """);
 
         result.ErrorDiagnostic("EXCELGEN016");
@@ -298,11 +298,11 @@ public class FormattingDiagnosticTests
     [Theory]
     [InlineData("bool", "TrueText = \"\", FalseText = \"\"")]
     [InlineData("bool?", "TrueText = \"\", FalseText = \"\"")]
-    [InlineData("bool?", "BooleanStyle = BooleanStyle.TrueFalse, TrueText = \"Yes\", FalseText = \"No\"")]
+    [InlineData("bool?", "BooleanStyle = ExcelBooleanStyle.TrueFalse, TrueText = \"Yes\", FalseText = \"No\"")]
     public void Boolean_settings_give_code_that_compiles(string propertyType, string settings)
     {
         var result = GeneratorTestHarness.Run($$"""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Row { [ExcelColumn({{settings}})] public {{propertyType}} Value { get; set; } }
             """);
 

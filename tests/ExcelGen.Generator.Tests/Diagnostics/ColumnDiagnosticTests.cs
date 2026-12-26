@@ -8,7 +8,7 @@ public class ColumnDiagnosticTests
     public void Reports_no_mappable_properties()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Person { }
             """);
 
@@ -21,7 +21,7 @@ public class ColumnDiagnosticTests
     public void Reports_no_mappable_properties_when_public_properties_are_not_annotated()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Person { public string Name { get; set; } = ""; }
             """);
 
@@ -32,11 +32,11 @@ public class ColumnDiagnosticTests
     public void Reports_duplicate_column_names_case_insensitively()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Person
             {
-                [ExcelColumn(ColumnName = "Name")] public string FirstName { get; set; } = "";
-                [ExcelColumn(ColumnName = "name")] public string LastName { get; set; } = "";
+                [ExcelColumn(Name = "Name")] public string FirstName { get; set; } = "";
+                [ExcelColumn(Name = "name")] public string LastName { get; set; } = "";
             }
             """);
 
@@ -49,7 +49,7 @@ public class ColumnDiagnosticTests
     public void Reports_duplicate_column_orders()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Person
             {
                 [ExcelColumn(Order = 1)] public string FirstName { get; set; } = "";
@@ -69,7 +69,7 @@ public class ColumnDiagnosticTests
     public void Reports_explicit_column_orders_excel_does_not_have(int order)
     {
         var result = GeneratorTestHarness.Run($$"""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Person
             {
                 [ExcelColumn(Order = {{order}})] public string Name { get; set; } = "";
@@ -87,7 +87,7 @@ public class ColumnDiagnosticTests
     public void Reports_unfilled_column_order_gaps()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Person
             {
                 [ExcelColumn(Order = 1)] public string FirstName { get; set; } = "";
@@ -104,7 +104,7 @@ public class ColumnDiagnosticTests
     public void Does_not_report_order_gaps_when_the_class_allows_them()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass(AllowOrderGaps = true)] public class Person
             {
                 [ExcelColumn(Order = 1)] public string FirstName { get; set; } = "";
@@ -121,7 +121,7 @@ public class ColumnDiagnosticTests
     public void Reports_non_positive_explicit_width(double width)
     {
         var result = GeneratorTestHarness.Run($$"""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Person
             {
                 [ExcelColumn(Width = {{width}})] public string Name { get; set; } = "";
@@ -139,10 +139,10 @@ public class ColumnDiagnosticTests
     public void Reports_empty_explicit_column_name(string columnName)
     {
         var result = GeneratorTestHarness.Run($$"""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Person
             {
-                [ExcelColumn(ColumnName = "{{columnName}}")] public string Name { get; set; } = "";
+                [ExcelColumn(Name = "{{columnName}}")] public string Name { get; set; } = "";
             }
             """);
 
@@ -157,7 +157,7 @@ public class ColumnDiagnosticTests
     public void Warns_for_empty_format_and_still_generates(string format)
     {
         var result = GeneratorTestHarness.Run($$"""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Person
             {
                 [ExcelColumn(Format = "{{format}}")] public int Value { get; set; }
@@ -174,7 +174,7 @@ public class ColumnDiagnosticTests
     public void Does_not_list_gaps_up_to_an_impossible_order()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Person
             {
                 [ExcelColumn(Order = 1)] public string Name { get; set; } = "";
@@ -190,7 +190,7 @@ public class ColumnDiagnosticTests
     public void A_header_color_without_columns_does_not_stop_other_types()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass(HeaderBackgroundColor = "#FF0000")] public class Empty { }
             [ExcelClass] public class Person { [ExcelColumn] public string Name { get; set; } = ""; }
             """);

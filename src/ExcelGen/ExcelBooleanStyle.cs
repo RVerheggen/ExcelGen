@@ -1,9 +1,9 @@
-namespace ExcelGen.Abstractions;
+namespace ExcelGen;
 
 /// <summary>
 /// How a column shows <c>bool</c> values.
 /// </summary>
-public enum BooleanStyle
+public enum ExcelBooleanStyle
 {
     /// <summary>
     /// Excel's own TRUE and FALSE, in the language of the reader.
