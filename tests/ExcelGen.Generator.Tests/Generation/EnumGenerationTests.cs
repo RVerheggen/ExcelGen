@@ -65,6 +65,110 @@ public class EnumGenerationTests
         Assert.Equal(expected, actual);
     }
 
+    [Fact]
+    public void Display_names_replace_the_names_of_enum_values()
+    {
+        var texts = Export("""
+            public static class Texts
+            {
+                public static string Translated => "Vertaald";
+                public static string? Missing => null;
+                internal static string Hidden => "x";
+            }
+            internal static class InternalTexts { public static string Translated => "x"; }
+            public enum Status
+            {
+                Plain,
+                [Display(Name = "In \"progress\" & more")] InProgress,
+                [Display(Description = "Long text", ShortName = "Short")] OnlyOthers,
+                [Display(Name = "")] Empty,
+                [Display(Name = "Translated", ResourceType = typeof(Texts))] FromResource,
+                [Display(Name = "Missing", ResourceType = typeof(Texts))] MissingText,
+                [Display(Name = "Hidden", ResourceType = typeof(Texts))] HiddenText,
+                [Display(Name = "Translated", ResourceType = typeof(InternalTexts))] InternalResource,
+                [Display(Name = "Nope", ResourceType = typeof(Texts))] UnknownText,
+                [System.ComponentModel.Description("Long text")] Described,
+                [System.ComponentModel.Description("Long text"), Display(Name = "Both")] DescribedToo,
+                Shared = 50,
+                [Display(Name = "Shared text")] SharedToo = 50
+            }
+            """, "Status", "Enum.GetValues<Status>().Distinct().OrderBy(value => value)");
+
+        Assert.Equal(
+            [
+                "Plain", "In \"progress\" & more", "OnlyOthers", "Empty", "Vertaald", "MissingText", "HiddenText",
+                "InternalResource", "UnknownText", "Described", "Both", "Shared text"
+            ],
+            texts);
+    }
+
+    [Fact]
+    public void Combined_flags_without_a_member_keep_their_names()
+    {
+        var texts = Export(
+            "[Flags] public enum Access { [Display(Name = \"Can read\")] Read = 1, Write = 2, [Display(Name = \"Everything\")] All = 7 }",
+            "Access",
+            "new[] { Access.Read, Access.Read | Access.Write, Access.All }");
+
+        Assert.Equal(["Can read", "Read, Write", "Everything"], texts);
+    }
+
+    [Fact]
+    public void Changing_a_text_in_another_file_updates_the_generated_code()
+    {
+        const string Status = "public enum Status { [System.ComponentModel.DataAnnotations.Display(Name = \"Old\")] Active }";
+        var result = GeneratorTestHarness.RunAfterEdit(
+            [
+                "using ExcelGen.Abstractions; [ExcelClass] public class Row { [ExcelColumn] public Status Status { get; set; } }",
+                Status
+            ],
+            editedSource: 1,
+            Status.Replace("Old", "New", StringComparison.Ordinal));
+
+        Assert.Contains(result.GeneratedSources, static source => source.SourceText.ToString().Contains("@\"New\"", StringComparison.Ordinal));
+        Assert.DoesNotContain(result.GeneratedSources, static source => source.SourceText.ToString().Contains("@\"Old\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Only_the_display_attribute_of_the_system_is_used()
+    {
+        var texts = Export(
+            """
+            public enum Status { [Other.Display(Name = "Wrong")] Active }
+            namespace Other { public class DisplayAttribute : Attribute { public string? Name { get; set; } } }
+            """,
+            "Status",
+            "new[] { Status.Active }");
+
+        Assert.Equal(["Active"], texts);
+    }
+
+    private static string[] Export(string declarations, string type, string values)
+    {
+        var result = GeneratorTestHarness.Run($$"""
+            using System;
+            using System.ComponentModel.DataAnnotations;
+            using System.Linq;
+            using ExcelGen.Abstractions;
+            using ExcelGen.Runtime;
+            [ExcelClass] public class Row { [ExcelColumn] public {{type}}? Value { get; set; } }
+            public static class Program
+            {
+                public static ExcelWorkbook Run() => ({{values}}).Select(value => new Row { Value = value }).ToList().ToExcel();
+            }
+            {{declarations}}
+            """);
+        result.HasNoGeneratorDiagnostics();
+        result.Compiles();
+
+        using var assembly = new MemoryStream();
+        Assert.True(result.UpdatedCompilation.Emit(assembly).Success);
+        assembly.Position = 0;
+        var program = new AssemblyLoadContext("EnumTexts", isCollectible: true).LoadFromStream(assembly).GetType("Program")!;
+        using var file = ExcelFile.Open((ExcelWorkbook)Invoke(program, "Run"));
+        return file.Worksheet(1).RowsUsed().Skip(1).Select(static row => row.Cell(1).GetString()).ToArray();
+    }
+
     private static object Invoke(Type type, string method) =>
         type.GetMethod(method, BindingFlags.Public | BindingFlags.Static)!.Invoke(null, null)!;
 

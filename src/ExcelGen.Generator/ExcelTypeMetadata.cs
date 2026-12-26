@@ -28,6 +28,9 @@ internal static class ExcelTypeMetadata
     public static bool IsExcelColumnAttribute(AttributeData attribute) =>
         IsAttribute(attribute, GeneratorNames.ExcelColumnAttribute);
 
+    public static bool IsDisplayAttribute(AttributeData attribute) =>
+        IsAttribute(attribute, GeneratorNames.DisplayAttribute);
+
     public static bool IsSupportedType(ITypeSymbol type)
     {
         if (type is INamedTypeSymbol named &&

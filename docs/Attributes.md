@@ -64,13 +64,31 @@ Type | In Excel
 `DateOnly` | Date
 `TimeOnly` | Time of day, such as `13:30:00`
 `TimeSpan` | Elapsed time as `[h]:mm:ss`, so 26 hours shows as `26:00:00`
-Enums | The name of the value
+Enums | The name of the value, or [your own text](#enum-texts)
 
 The nullable versions are supported too, and `null` gives an empty cell. Other types produce `EXCELGEN003` and are written as text where Excel has no matching type.
 
 Excel cannot store time zones. To compare `DateTimeOffset` values with different offsets, convert them to the same one before exporting, for example with `ToUniversalTime`.
 
 Excel cannot show negative times: a negative `TimeSpan` appears as `####`. Export `TotalHours` or `TotalMinutes` as a number if values can be negative.
+
+### Enum texts
+
+Use the `[Display]` attribute of .NET to show another text than the name of an enum value:
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+
+public enum OrderStatus
+{
+    New,
+    [Display(Name = "In progress")] InProgress
+}
+```
+
+- Only `Name` is used, together with `ResourceType` for translated texts. A resource class must be public.
+- Combined `[Flags]` values without a name of their own show the names of the separate values.
+- `[Description]` is not used, because it often holds a longer explanation.
 
 ### Records
 
