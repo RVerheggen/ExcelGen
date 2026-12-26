@@ -60,6 +60,7 @@ internal static class ExcelMapperEmitter
         AddWorksheetWrapStatement(model, statements);
         AddHeaderColorStatement(model, statements);
         AddAutoSizeStatement(model, statements);
+        AddHeaderRowStatements(model, statements);
         statements.Add(ParseStatement("ApplyColumnStyles(ws);"));
         statements.Add(ParseStatement("ApplyExplicitColumnWidths(ws);"));
         statements.Add(ParseStatement("ApplyColumnVisibility(ws);"));
@@ -106,6 +107,21 @@ internal static class ExcelMapperEmitter
         {
             statements.Add(ParseStatement(
                 $"ExcelGenRuntime.SetWorksheetWrapText(ws, {GetWrapTextExpression(wrapText)});"));
+        }
+    }
+
+    private static void AddHeaderRowStatements(ExcelModel model, ICollection<StatementSyntax> statements)
+    {
+        if (model.Columns.Count == 0)
+            return;
+
+        if (model.FreezeHeader)
+            statements.Add(ParseStatement("ExcelGenRuntime.FreezeHeaderRow(ws);"));
+        if (model.AutoFilter)
+        {
+            statements.Add(ParseStatement(
+                $"ExcelGenRuntime.EnableAutoFilter(ws, {model.Columns.Min(static column => column.ExcelIndex)}, " +
+                $"{model.Columns.Max(static column => column.ExcelIndex)});"));
         }
     }
 

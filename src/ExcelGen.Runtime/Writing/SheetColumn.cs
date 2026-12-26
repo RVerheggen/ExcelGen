@@ -66,6 +66,10 @@ internal sealed class SheetColumn
     public void MeasureText(string text, bool isHeader) =>
         AddWidth((isHeader ? HeaderFont : DataFont).Measure(text));
 
+    // Centered text needs the same space on its other side to stay clear of the button.
+    public void MeasureHeaderWithButton(string text, double buttonPixels) =>
+        AddWidth(HeaderFont.Measure(text) + (Horizontal == ExcelHorizontalAlignment.Center ? 2 : 1) * buttonPixels);
+
     // The text of the number is the last thing the writer wrote.
     public void MeasureNumber(double value, Utf8Writer writer, int length) =>
         AddWidth(Measurer.Measure(value, writer, length));

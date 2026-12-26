@@ -15,6 +15,8 @@ internal sealed record ExcelModel(
     int? WrapText,
     (byte R, byte G, byte B)? HeaderColor,
     bool AutoSizeColumns,
+    bool FreezeHeader,
+    bool AutoFilter,
     EquatableArray<ExcelColumnModel> Columns)
 {
     public static ExcelModel Create(INamedTypeSymbol type) =>
@@ -30,8 +32,13 @@ internal sealed record ExcelModel(
                 : null,
             ExcelTypeMetadata.GetClassEnumArgument(type, "WrapText"),
             ExcelTypeMetadata.GetHeaderColor(type),
-            bool.TryParse(ExcelTypeMetadata.GetClassArgument(type, "AutoSizeColumns"), out var autoSize) && autoSize,
+            IsEnabled(type, "AutoSizeColumns"),
+            IsEnabled(type, "FreezeHeader"),
+            IsEnabled(type, "AutoFilter"),
             new EquatableArray<ExcelColumnModel>(ExcelColumnOrdering.GetColumns(type).Select(CreateColumn)));
+
+    private static bool IsEnabled(INamedTypeSymbol type, string setting) =>
+        bool.TryParse(ExcelTypeMetadata.GetClassArgument(type, setting), out var isEnabled) && isEnabled;
 
     private static ExcelColumnModel CreateColumn(ExcelColumnInfo column) =>
         new(

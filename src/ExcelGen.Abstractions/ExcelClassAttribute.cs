@@ -14,6 +14,16 @@ public sealed class ExcelClassAttribute : Attribute
     public bool AutoSizeColumns { get; set; } = false;
 
     /// <summary>
+    /// Whether the header row stays visible while scrolling.
+    /// </summary>
+    public bool FreezeHeader { get; set; } = false;
+
+    /// <summary>
+    /// Whether the header row gets buttons to filter and sort the rows.
+    /// </summary>
+    public bool AutoFilter { get; set; } = false;
+
+    /// <summary>
     /// Default font size for the worksheet.
     /// Explicit values must be greater than zero.
     /// </summary>

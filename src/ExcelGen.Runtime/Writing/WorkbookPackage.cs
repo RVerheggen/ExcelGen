@@ -85,7 +85,8 @@ internal sealed class WorkbookPackage
 
     private void WriteWorkbook(Utf8Writer writer)
     {
-        writer.Write($"<workbook xmlns=\"{MainNamespace}\" xmlns:r=\"{RelationshipNamespace}\"><sheets>");
+        writer.Write($"<workbook xmlns=\"{MainNamespace}\" xmlns:r=\"{RelationshipNamespace}\">");
+        writer.Write("<bookViews><workbookView/></bookViews><sheets>");
         for (var index = 0; index < _sheets.Count; index++)
         {
             writer.Write("<sheet name=\"");

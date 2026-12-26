@@ -27,6 +27,9 @@ internal sealed class SheetWriter
     private const double PaddingPixels = 5;
     private const double DefaultWidth = 9.140625;
 
+    // The filter button covers the right side of the header, including some space next to it.
+    private const double FilterButtonPixels = 18;
+
     // Excel translates TRUE and FALSE, for example to ONWAAR or VERDADEIRO, and shows #### when they do not fit.
     private const string LongestBoolean = "VERDADEIRO";
 
@@ -52,6 +55,9 @@ internal sealed class SheetWriter
     private string? _headerFill;
     private int _lastHeaderColumn;
     private bool _autoSize;
+    private bool _freezeHeader;
+    private int _firstFilterColumn;
+    private int _lastFilterColumn;
     private bool _isMeasuring;
     private bool _hasStarted;
     private bool _isCompleted;
@@ -116,6 +122,22 @@ internal sealed class SheetWriter
         _autoSize = true;
     }
 
+    public void FreezeHeaderRow()
+    {
+        EnsureNotStarted();
+        _freezeHeader = true;
+    }
+
+    public void EnableAutoFilter(int firstColumn, int lastColumn)
+    {
+        EnsureNotStarted();
+        if (firstColumn < 1 || lastColumn < firstColumn || lastColumn > MaximumColumns)
+            throw new ArgumentOutOfRangeException(nameof(lastColumn), lastColumn, "The filter needs columns between 1 and 16,384.");
+
+        _firstFilterColumn = firstColumn;
+        _lastFilterColumn = lastColumn;
+    }
+
     public void WriteHeader(int row, int column, string text)
     {
         // Columns skipped by explicit ordering still get the header color.
@@ -126,7 +148,10 @@ internal sealed class SheetWriter
                 _writer.Write(BeginCell(row, next).Header.Empty);
         }
 
-        WriteText(BeginCell(row, column), text, isHeader: true);
+        var target = BeginCell(row, column);
+        WriteText(target, text, isHeader: true);
+        if (_lastFilterColumn > 0 && ShouldMeasure(target))
+            target.MeasureHeaderWithButton(text, FilterButtonPixels);
     }
 
     public void WriteText(int row, int column, string text)
@@ -237,7 +262,9 @@ internal sealed class SheetWriter
             _buffer.WriteTo(_stream);
         }
 
-        _writer.Write("</sheetData></worksheet>");
+        _writer.Write("</sheetData>");
+        WriteAutoFilter();
+        _writer.Write("</worksheet>");
     }
 
     private void Start()
@@ -280,9 +307,29 @@ internal sealed class SheetWriter
 
     private void WriteSheetStart()
     {
-        _writer.Write($"<worksheet xmlns=\"{WorkbookPackage.MainNamespace}\"><sheetFormatPr defaultRowHeight=\"15\"/>");
+        _writer.Write($"<worksheet xmlns=\"{WorkbookPackage.MainNamespace}\">");
+        if (_freezeHeader)
+        {
+            _writer.Write("<sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" ");
+            _writer.Write("state=\"frozen\"/><selection pane=\"bottomLeft\" activeCell=\"A2\" sqref=\"A2\"/></sheetView></sheetViews>");
+        }
+
+        _writer.Write("<sheetFormatPr defaultRowHeight=\"15\"/>");
         WriteColumns();
         _writer.Write("<sheetData>");
+    }
+
+    private void WriteAutoFilter()
+    {
+        if (_lastFilterColumn == 0 || _row == 0)
+            return;
+
+        _writer.Write("<autoFilter ref=\"");
+        _writer.Write(SheetColumn.GetName(_firstFilterColumn));
+        _writer.Write("1:");
+        _writer.Write(SheetColumn.GetName(_lastFilterColumn));
+        _writer.Write(_row);
+        _writer.Write("\"/>");
     }
 
     private void WriteColumns()
