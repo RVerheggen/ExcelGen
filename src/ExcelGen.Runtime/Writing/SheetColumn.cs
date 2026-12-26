@@ -10,13 +10,16 @@ internal sealed class SheetColumn
 {
     private const int ShortDateFormat = 14;
     private const int ShortDateTimeFormat = 22;
+    private const int TimeOfDayFormat = 21;
     private const int ElapsedTimeFormat = 46;
 
     // Dates without a format are shown in the reader's regional format, so assume the longest common one.
     public const string DateOnlySample = "00-00-0000";
     public const string DateTimeSample = "00-00-0000 00:00";
+    public const string TimeOfDaySample = "00:00:00";
     public const string ElapsedTimeSample = "000:00:00";
 
+    private CellStart? _timeOfDay;
     private NumberFormatMeasurer? _measurer;
     private FontMetrics? _dataFont;
     private FontMetrics? _headerFont;
@@ -45,14 +48,7 @@ internal sealed class SheetColumn
 
     public void ResolveStyles(CellStyle sheetStyle, string? headerFill, StyleTable styles)
     {
-        var style = sheetStyle with
-        {
-            Format = Format,
-            Horizontal = Horizontal,
-            Vertical = Vertical,
-            Wrap = Wrap ?? sheetStyle.Wrap
-        };
-
+        var style = GetStyle(sheetStyle);
         Font = style.Font;
         Style = styles.GetIndex(style);
         // The number format is meant for data; one with a text section could alter or hide the header.
@@ -62,6 +58,10 @@ internal sealed class SheetColumn
         DateTime = GetDefaultFormat(style, ShortDateTimeFormat, styles);
         Time = GetDefaultFormat(style, ElapsedTimeFormat, styles);
     }
+
+    // Few columns need this one, so other columns do not pay for it.
+    public CellStart GetTimeOfDay(CellStyle sheetStyle, StyleTable styles) =>
+        _timeOfDay ??= GetDefaultFormat(GetStyle(sheetStyle), TimeOfDayFormat, styles);
 
     public void MeasureText(string text, bool isHeader) =>
         AddWidth((isHeader ? HeaderFont : DataFont).Measure(text));
@@ -87,6 +87,14 @@ internal sealed class SheetColumn
     private FontMetrics DataFont => _dataFont ??= new FontMetrics(Font);
     private FontMetrics HeaderFont => _headerFont ??= new FontMetrics(Font with { Bold = true });
     private NumberFormatMeasurer Measurer => _measurer ??= new NumberFormatMeasurer(Format, DataFont);
+
+    private CellStyle GetStyle(CellStyle sheetStyle) => sheetStyle with
+    {
+        Format = Format,
+        Horizontal = Horizontal,
+        Vertical = Vertical,
+        Wrap = Wrap ?? sheetStyle.Wrap
+    };
 
     private void AddWidth(double pixels) => WidestPixels = Math.Max(WidestPixels, pixels);
 

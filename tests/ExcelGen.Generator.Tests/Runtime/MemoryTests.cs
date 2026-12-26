@@ -66,6 +66,9 @@ public sealed class MemoryTests
                 [ExcelColumn] public DayOfWeek? OptionalDay { get; set; }
                 [ExcelColumn] public TimeSpan Duration { get; set; }
                 [ExcelColumn] public TimeSpan? OptionalDuration { get; set; }
+                [ExcelColumn] public DateOnly Start { get; set; }
+                [ExcelColumn] public TimeOnly? Alarm { get; set; }
+                [ExcelColumn] public DateTimeOffset? Changed { get; set; }
             }
             public static class Export
             {
@@ -77,6 +80,8 @@ public sealed class MemoryTests
                         Date = new DateTime(2024, 1, 1).AddDays(i % 1000), Moment = new DateTime(2024, 1, 1).AddMinutes(i),
                         Day = (DayOfWeek)(i % 7), OptionalDay = i % 2 == 0 ? DayOfWeek.Friday : null,
                         Duration = TimeSpan.FromMinutes(i), OptionalDuration = i % 2 == 0 ? TimeSpan.FromHours(1) : null,
+                        Start = new DateOnly(2024, 1, 1).AddDays(i % 1000), Alarm = i % 2 == 0 ? new TimeOnly(i % 24, 30) : null,
+                        Changed = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.FromHours(2)).AddMinutes(i),
                     }).ToList();
                     return () => rows.ToExcel();
                 }

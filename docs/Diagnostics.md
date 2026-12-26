@@ -24,6 +24,6 @@ EXCELGEN015 | Error | Multiple annotated types have the same simple name, ignori
 EXCELGEN016 | Error | A wrap-text or alignment property has an unsupported enum value, including class-level `WrapText.Inherit`
 EXCELGEN017 | Error | A number format has an unclosed quote or bracket, or ends with `\`, `_` or `*`, so Excel cannot open the file
 
-Nullable numeric types, `DateTime?` and `TimeSpan?` support number formats. Unsupported nullable property types receive `EXCELGEN003` instead of an additional `EXCELGEN007`.
+Nullable numeric, date and time types support number formats. Unsupported nullable property types receive `EXCELGEN003` instead of an additional `EXCELGEN007`.
 
 When a type has an Error diagnostic, ExcelGen does not emit its mapper or dispatcher case. Types with Warning diagnostics continue generating. If every discovered type is invalid, no dispatcher is emitted.

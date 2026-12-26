@@ -41,6 +41,66 @@ public sealed class GeneratedExportTests
         result.Compiles();
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("?")]
+    public void Dates_and_times_become_real_dates_and_times_in_Excel(string nullable)
+    {
+        using var file = Export($$"""
+            [ExcelClass] public class Row
+            {
+                [ExcelColumn] public DateOnly{{nullable}} Date { get; set; } = new DateOnly(2024, 12, 24);
+                [ExcelColumn] public TimeOnly{{nullable}} Time { get; set; } = new TimeOnly(13, 30, 15);
+                [ExcelColumn] public DateTimeOffset{{nullable}} Moment { get; set; } = new DateTimeOffset(2024, 12, 24, 14, 0, 0, TimeSpan.FromHours(2));
+                [ExcelColumn(Format = "HH:mm")] public TimeOnly{{nullable}} Short { get; set; } = new TimeOnly(9, 5);
+            }
+            """, "new[] { new Row() }.ToExcel()");
+
+        var row = file.Worksheet(1).Row(2);
+        Assert.Equal(new DateTime(2024, 12, 24), row.Cell(1).GetDateTime());
+        Assert.Equal(14, row.Cell(1).Style.NumberFormat.NumberFormatId);
+        Assert.Equal((13.5 + 15 / 3600d) / 24, row.Cell(2).Value.GetUnifiedNumber(), 12);
+        Assert.Equal(21, row.Cell(2).Style.NumberFormat.NumberFormatId);
+        // Excel has no offsets: the date and time are the ones the value shows.
+        Assert.Equal(new DateTime(2024, 12, 24, 14, 0, 0), row.Cell(3).GetDateTime());
+        Assert.Equal("HH:mm", row.Cell(4).Style.NumberFormat.Format);
+    }
+
+    [Fact]
+    public void Missing_dates_and_times_give_empty_cells()
+    {
+        using var file = Export("""
+            [ExcelClass(AutoSizeColumns = true)] public class Row
+            {
+                [ExcelColumn] public DateOnly? Date { get; set; }
+                [ExcelColumn] public TimeOnly? Time { get; set; }
+                [ExcelColumn] public DateTimeOffset? Moment { get; set; }
+            }
+            """, "new[] { new Row() }.ToExcel()");
+
+        Assert.All(Enumerable.Range(1, 3), column => Assert.True(file.Worksheet(1).Cell(2, column).IsEmpty()));
+    }
+
+    [Theory]
+    [InlineData("false")]
+    [InlineData("true")]
+    public void Columns_are_as_wide_as_their_kind_of_date_needs(string autoSize)
+    {
+        using var file = Export($$"""
+            [ExcelClass(AutoSizeColumns = {{autoSize}}, FontSize = 20)] public class Row
+            {
+                [ExcelColumn(ColumnName = "a")] public TimeOnly Time { get; set; } = new TimeOnly(23, 59, 59);
+                [ExcelColumn(ColumnName = "b")] public DateOnly Date { get; set; } = new DateOnly(2024, 12, 24);
+                [ExcelColumn(ColumnName = "c")] public DateTimeOffset Moment { get; set; } = new DateTimeOffset(2024, 12, 24, 13, 30, 0, TimeSpan.Zero);
+            }
+            """, "new[] { new Row() }.ToExcel()");
+
+        var sheet = file.Worksheet(1);
+        Assert.True(sheet.Column(1).Width > 10);
+        Assert.True(sheet.Column(2).Width > sheet.Column(1).Width);
+        Assert.True(sheet.Column(3).Width > sheet.Column(2).Width);
+    }
+
     [Fact]
     public void Lists_of_derived_classes_use_the_closest_model()
     {

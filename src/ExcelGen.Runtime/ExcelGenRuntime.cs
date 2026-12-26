@@ -107,6 +107,19 @@ public static partial class ExcelGenRuntime
     }
 
     /// <summary>
+    /// Writes a time of day such as 13:30:00. Use SetCellValue for elapsed time, which can be longer than a day.
+    /// </summary>
+    public static void SetTimeOfDay(ExcelWorksheet worksheet, int row, int col, TimeSpan value) =>
+        Unwrap(worksheet).WriteTimeOfDay(row, col, value);
+
+    /// <inheritdoc cref="SetTimeOfDay(ExcelWorksheet, int, int, TimeSpan)" />
+    public static void SetTimeOfDay(ExcelWorksheet worksheet, int row, int col, TimeSpan? value)
+    {
+        if (value.HasValue)
+            SetTimeOfDay(worksheet, row, col, value.GetValueOrDefault());
+    }
+
+    /// <summary>
     /// Writes enums and property types without a dedicated overload. Unknown types are written as text.
     /// </summary>
     public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, object? value)
@@ -125,7 +138,12 @@ public static partial class ExcelGenRuntime
             case double number: SetCellValue(worksheet, row, col, number); break;
             case decimal number: SetCellValue(worksheet, row, col, number); break;
             case DateTime date: SetCellValue(worksheet, row, col, date); break;
+            case DateTimeOffset date: SetCellValue(worksheet, row, col, date.DateTime); break;
             case TimeSpan time: SetCellValue(worksheet, row, col, time); break;
+#if NET8_0_OR_GREATER
+            case DateOnly date: SetCellValue(worksheet, row, col, date.ToDateTime(TimeOnly.MinValue)); break;
+            case TimeOnly time: SetTimeOfDay(worksheet, row, col, time.ToTimeSpan()); break;
+#endif
             default: SetCellValue(worksheet, row, col, Convert.ToString(value, CultureInfo.CurrentCulture)); break;
         }
     }

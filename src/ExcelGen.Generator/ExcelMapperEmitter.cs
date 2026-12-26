@@ -142,9 +142,10 @@ internal static class ExcelMapperEmitter
             {
                 { Enum: not null } => $"GetEnumName({property})",
                 { IsSupportedType: false } => $"(object{nullable}){property}",
-                _ => property
+                _ => property + GetDateConversion(column)
             };
-            statements.Add(ParseStatement($"ExcelGenRuntime.SetCellValue(ws, rowIndex, {column.ExcelIndex}, {value});"));
+            var method = column.DateType == ExcelDateType.TimeOnly ? "SetTimeOfDay" : "SetCellValue";
+            statements.Add(ParseStatement($"ExcelGenRuntime.{method}(ws, rowIndex, {column.ExcelIndex}, {value});"));
         }
 
         return GeneratorHelpers.VoidMethod(
@@ -153,6 +154,20 @@ internal static class ExcelMapperEmitter
             GeneratorHelpers.Parameter("ws", "ExcelWorksheet"),
             GeneratorHelpers.Parameter("rowIndex", "int"),
             GeneratorHelpers.Parameter("item", model.Type.FullName));
+    }
+
+    // Converting here instead of in the runtime also supports these types on .NET 6 and 7, which use the
+    // .NET Standard build. Excel cannot store an offset, so the local date and time are exported.
+    private static string GetDateConversion(ExcelColumnModel column)
+    {
+        var conversion = column.DateType switch
+        {
+            ExcelDateType.DateTimeOffset => ".DateTime",
+            ExcelDateType.DateOnly => ".ToDateTime(global::System.TimeOnly.MinValue)",
+            ExcelDateType.TimeOnly => ".ToTimeSpan()",
+            _ => string.Empty
+        };
+        return column.IsNullable && conversion.Length > 0 ? "?" + conversion : conversion;
     }
 
     private static MethodDeclarationSyntax CreateApplyColumnWidthsMethod(ExcelModel model)
@@ -185,11 +200,16 @@ internal static class ExcelMapperEmitter
                     $"{GeneratorHelpers.Literal(format)});"));
             }
 
-            if (column.IsDate || column.IsTime)
+            var reserveWidth = column.DateType switch
             {
-                statements.Add(ParseStatement(
-                    $"ExcelGenRuntime.ReserveDateWidth(ws, {column.ExcelIndex}, {(column.IsTime ? "true" : "false")});"));
-            }
+                ExcelDateType.DateTime or ExcelDateType.DateTimeOffset => $"ReserveDateWidth(ws, {column.ExcelIndex}, false)",
+                ExcelDateType.TimeSpan => $"ReserveDateWidth(ws, {column.ExcelIndex}, true)",
+                ExcelDateType.DateOnly => $"ReserveDateOnlyWidth(ws, {column.ExcelIndex})",
+                ExcelDateType.TimeOnly => $"ReserveTimeOfDayWidth(ws, {column.ExcelIndex})",
+                _ => null
+            };
+            if (reserveWidth != null)
+                statements.Add(ParseStatement($"ExcelGenRuntime.{reserveWidth};"));
 
             AddColumnAlignmentStatements(column, statements);
 

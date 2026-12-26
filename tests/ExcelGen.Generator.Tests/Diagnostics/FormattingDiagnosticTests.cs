@@ -47,6 +47,9 @@ public class FormattingDiagnosticTests
                 [ExcelColumn] public DateTime? BirthDate { get; set; }
                 [ExcelColumn] public TimeSpan Duration { get; set; }
                 [ExcelColumn] public TimeSpan? Break { get; set; }
+                [ExcelColumn] public DateOnly Start { get; set; }
+                [ExcelColumn] public TimeOnly? Alarm { get; set; }
+                [ExcelColumn] public DateTimeOffset? Changed { get; set; }
                 [ExcelColumn] public Status Status { get; set; }
             }
             """);
@@ -85,6 +88,9 @@ public class FormattingDiagnosticTests
                 [ExcelColumn(Format = "0.00")] public decimal? Salary { get; set; }
                 [ExcelColumn(Format = "yyyy-MM-dd")] public DateTime? BirthDate { get; set; }
                 [ExcelColumn(Format = "[h]:mm")] public TimeSpan? Duration { get; set; }
+                [ExcelColumn(Format = "MMM yyyy")] public DateOnly? Start { get; set; }
+                [ExcelColumn(Format = "h:mm AM/PM")] public TimeOnly? Alarm { get; set; }
+                [ExcelColumn(Format = "yyyy-MM-dd")] public DateTimeOffset? Changed { get; set; }
             }
             """);
 
@@ -92,14 +98,18 @@ public class FormattingDiagnosticTests
         result.Compiles();
     }
 
-    [Fact]
-    public void Only_the_system_time_span_is_supported()
+    [Theory]
+    [InlineData("TimeSpan")]
+    [InlineData("DateOnly")]
+    [InlineData("TimeOnly")]
+    [InlineData("DateTimeOffset")]
+    public void Only_the_date_and_time_types_of_the_system_are_supported(string typeName)
     {
-        var result = GeneratorTestHarness.Run("""
+        var result = GeneratorTestHarness.Run($$"""
             using ExcelGen.Abstractions;
             namespace Demo;
-            public struct TimeSpan { }
-            [ExcelClass] public class Person { [ExcelColumn] public TimeSpan Duration { get; set; } }
+            public struct {{typeName}} { }
+            [ExcelClass] public class Person { [ExcelColumn] public {{typeName}} Value { get; set; } }
             """);
 
         result.SingleDiagnostic("EXCELGEN003");
