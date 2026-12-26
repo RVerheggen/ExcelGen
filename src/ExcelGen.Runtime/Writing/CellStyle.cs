@@ -14,7 +14,8 @@ internal readonly record struct CellStyle(
     int BuiltInFormat,
     ExcelHorizontalAlignment Horizontal,
     ExcelVerticalAlignment Vertical,
-    bool Wrap)
+    bool Wrap,
+    bool IsCheckbox = false)
 {
     public static readonly CellStyle Default = new(
         FontStyle.Default,

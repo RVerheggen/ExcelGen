@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
@@ -216,6 +217,52 @@ public class WorkbookWritingTests
         using var file = Write(worksheet => ExcelGenRuntime.SetLink(worksheet, 1, 1, new Uri(address)));
 
         Assert.Equal(isLink, file.Worksheet(1).Cell(1, 1).HasFormula);
+    }
+
+    [Fact]
+    public void Checkboxes_are_described_in_an_extra_part()
+    {
+        var workbook = ExcelFile.Create("Sheet", worksheet =>
+        {
+            ExcelGenRuntime.SetCheckbox(worksheet, 1, 1, true);
+            ExcelGenRuntime.SetCellValue(worksheet, 1, 2, true);
+            ExcelGenRuntime.SetCheckbox(worksheet, 1, 3, null);
+        });
+        ExcelGenRuntime.EnableCheckboxes(workbook);
+        using (ExcelFile.Open(workbook))
+        {
+        }
+
+        using var archive = new ZipArchive(new MemoryStream(workbook.ToByteArray()));
+        Assert.Contains("type=\"Checkbox\"", Read("xl/featurePropertyBag/featurePropertyBag.xml"), StringComparison.Ordinal);
+        Assert.Contains("/xl/featurePropertyBag/featurePropertyBag.xml", Read("[Content_Types].xml"), StringComparison.Ordinal);
+        Assert.Contains("featurePropertyBag/featurePropertyBag.xml", Read("xl/_rels/workbook.xml.rels"), StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(Read("xl/styles.xml"), "xfComplement i=", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        Assert.Matches("<c s=\"[0-9]+\" t=\"b\"><v>1</v></c><c t=\"b\"><v>1</v></c></row>", Read("xl/worksheets/sheet1.xml"));
+
+        string Read(string name)
+        {
+            using var reader = new StreamReader(archive.GetEntry(name)!.Open());
+            return reader.ReadToEnd();
+        }
+    }
+
+    [Fact]
+    public void Files_without_checkboxes_have_no_extra_part()
+    {
+        var workbook = ExcelFile.Create("Sheet", static worksheet => ExcelGenRuntime.SetCellValue(worksheet, 1, 1, true));
+
+        using var archive = new ZipArchive(new MemoryStream(workbook.ToByteArray()));
+        Assert.DoesNotContain(archive.Entries, static entry => entry.FullName.Contains("featurePropertyBag", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Checkboxes_must_be_enabled_for_the_workbook()
+    {
+        var workbook = ExcelFile.Create("Sheet", static worksheet => ExcelGenRuntime.SetCheckbox(worksheet, 1, 1, true));
+
+        var exception = Assert.Throws<InvalidOperationException>(() => workbook.ToByteArray());
+        Assert.Contains("EnableCheckboxes", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

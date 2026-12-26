@@ -215,9 +215,13 @@ internal sealed class SheetWriter
     public void WriteBoolean(int row, int column, bool value)
     {
         var target = BeginCell(row, column);
-        _writer.Write(value ? target.Data.True : target.Data.False);
-        if (ShouldMeasure(target))
-            target.MeasureText(LongestBoolean, isHeader: false);
+        WriteBoolean(target, target.Data, value);
+    }
+
+    public void WriteCheckbox(int row, int column, bool value)
+    {
+        var target = BeginCell(row, column);
+        WriteBoolean(target, target.GetCheckbox(_sheetStyle, _styles), value);
     }
 
     public void WriteDate(int row, int column, DateTime value)
@@ -493,6 +497,14 @@ internal sealed class SheetWriter
         if (ShouldMeasure(target))
             target.MeasureDate(serial, _writer, length, defaultSample);
         _writer.Write(ValueEnd);
+    }
+
+    // Also makes room for the text of checkboxes, because older versions of Excel show that instead.
+    private void WriteBoolean(SheetColumn target, CellStart start, bool value)
+    {
+        _writer.Write(value ? start.True : start.False);
+        if (ShouldMeasure(target))
+            target.MeasureText(LongestBoolean, isHeader: false);
     }
 
     private void WriteText(SheetColumn target, string text, bool isHeader)

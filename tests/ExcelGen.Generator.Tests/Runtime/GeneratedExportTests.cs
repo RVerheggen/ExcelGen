@@ -109,6 +109,39 @@ public sealed class GeneratedExportTests
     }
 
     [Fact]
+    public void Booleans_can_be_shown_as_numbers_texts_and_checkboxes()
+    {
+        using var file = Export("""
+            [ExcelClass(AutoSizeColumns = true)] public class Row
+            {
+                [ExcelColumn(BooleanStyle = BooleanStyle.Number)] public bool Number { get; set; }
+                [ExcelColumn(BooleanStyle = BooleanStyle.Number, Format = "0.0")] public bool? OptionalNumber { get; set; }
+                [ExcelColumn(TrueText = "Yes \"!\"", FalseText = "No")] public bool Text { get; set; }
+                [ExcelColumn(TrueText = "Yes", FalseText = "")] public bool? OptionalText { get; set; }
+                [ExcelColumn(BooleanStyle = BooleanStyle.Checkbox)] public bool Checkbox { get; set; }
+                [ExcelColumn(BooleanStyle = BooleanStyle.Checkbox)] public bool? OptionalCheckbox { get; set; }
+                [ExcelColumn(BooleanStyle = BooleanStyle.TrueFalse)] public bool Normal { get; set; }
+            }
+            """, """
+            new[]
+            {
+                new Row { Number = true, OptionalNumber = true, Text = true, OptionalText = true, Checkbox = true, OptionalCheckbox = true, Normal = true },
+                new Row { OptionalNumber = false, OptionalText = false, OptionalCheckbox = false },
+                new Row()
+            }.ToExcel()
+            """);
+
+        var sheet = file.Worksheet(1);
+        Assert.Equal([1, 1, "Yes \"!\"", "Yes", true, true, true], Values(2));
+        Assert.Equal([0, 0, "No", ClosedXML.Excel.Blank.Value, false, false, false], Values(3));
+        Assert.Equal([0, ClosedXML.Excel.Blank.Value, "No", ClosedXML.Excel.Blank.Value, false, ClosedXML.Excel.Blank.Value, false], Values(4));
+        Assert.Equal("0.0", sheet.Cell(2, 2).Style.NumberFormat.Format);
+
+        ClosedXML.Excel.XLCellValue[] Values(int row) =>
+            [.. Enumerable.Range(1, 7).Select(column => sheet.Cell(row, column).Value)];
+    }
+
+    [Fact]
     public void Missing_dates_and_times_give_empty_cells()
     {
         using var file = Export("""

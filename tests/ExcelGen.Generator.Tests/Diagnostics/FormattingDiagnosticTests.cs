@@ -266,4 +266,47 @@ public class FormattingDiagnosticTests
             result.HasNoGeneratorDiagnostics();
         result.Compiles();
     }
+
+    [Theory]
+    [InlineData("string", "BooleanStyle = BooleanStyle.Checkbox", "only work on bool")]
+    [InlineData("int?", "TrueText = \"Yes\", FalseText = \"No\"", "only work on bool")]
+    [InlineData("bool", "TrueText = \"Yes\"", "must both be set")]
+    [InlineData("bool?", "FalseText = \"No\"", "must both be set")]
+    [InlineData("bool", "BooleanStyle = BooleanStyle.Number, TrueText = \"Yes\", FalseText = \"No\"", "cannot be combined")]
+    public void Reports_boolean_settings_that_cannot_work(string propertyType, string settings, string reason)
+    {
+        var result = GeneratorTestHarness.Run($$"""
+            using ExcelGen.Abstractions;
+            [ExcelClass] public class Row { [ExcelColumn({{settings}})] public {{propertyType}} Value { get; set; } }
+            """);
+
+        var diagnostic = result.ErrorDiagnostic("EXCELGEN018");
+        Assert.Contains(reason, diagnostic.GetMessage(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Reports_an_unknown_boolean_style()
+    {
+        var result = GeneratorTestHarness.Run("""
+            using ExcelGen.Abstractions;
+            [ExcelClass] public class Row { [ExcelColumn(BooleanStyle = (BooleanStyle)9)] public bool Value { get; set; } }
+            """);
+
+        result.ErrorDiagnostic("EXCELGEN016");
+    }
+
+    [Theory]
+    [InlineData("bool", "TrueText = \"\", FalseText = \"\"")]
+    [InlineData("bool?", "TrueText = \"\", FalseText = \"\"")]
+    [InlineData("bool?", "BooleanStyle = BooleanStyle.TrueFalse, TrueText = \"Yes\", FalseText = \"No\"")]
+    public void Boolean_settings_give_code_that_compiles(string propertyType, string settings)
+    {
+        var result = GeneratorTestHarness.Run($$"""
+            using ExcelGen.Abstractions;
+            [ExcelClass] public class Row { [ExcelColumn({{settings}})] public {{propertyType}} Value { get; set; } }
+            """);
+
+        result.HasNoGeneratorDiagnostics();
+        result.Compiles();
+    }
 }

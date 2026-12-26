@@ -20,6 +20,8 @@ internal sealed class WorkbookPackage
     private static readonly char[] InvalidSheetNameCharacters = [':', '\\', '/', '?', '*', '[', ']'];
     private readonly List<SheetSource> _sheets = new();
 
+    public bool HasCheckboxes { get; set; }
+
     public void AddSheet(SheetSource sheet)
     {
         ValidateSheetName(sheet.Name);
@@ -32,7 +34,7 @@ internal sealed class WorkbookPackage
             throw new InvalidOperationException("A workbook needs at least one worksheet.");
 
         using var writer = new Utf8Writer();
-        var styles = new StyleTable();
+        var styles = new StyleTable(HasCheckboxes);
 #if !NET8_0_OR_GREATER
         // On .NET Framework, ZipArchive asks every stream for its position.
         if (!stream.CanSeek)
@@ -52,6 +54,9 @@ internal sealed class WorkbookPackage
                 FormattableString.Invariant($"xl/worksheets/sheet{index + 1}.xml"),
                 entry => sheet.Write(writer, entry, styles));
         }
+
+        if (HasCheckboxes)
+            WriteEntry(CheckboxPart.EntryName, _ => writer.Write(CheckboxPart.Content));
 
         // Last, because the sheets determine which styles exist.
         WriteEntry("xl/styles.xml", _ => styles.Write(writer));
@@ -79,6 +84,9 @@ internal sealed class WorkbookPackage
             writer.Write(index);
             writer.Write($".xml\" ContentType=\"{ContentTypePrefix}.worksheet+xml\"/>");
         }
+
+        if (HasCheckboxes)
+            writer.Write($"<Override PartName=\"/{CheckboxPart.EntryName}\" ContentType=\"{CheckboxPart.ContentType}\"/>");
 
         writer.Write("</Types>");
     }
@@ -115,7 +123,15 @@ internal sealed class WorkbookPackage
 
         writer.Write("<Relationship Id=\"rId");
         writer.Write(_sheets.Count + 1);
-        writer.Write($"\" Type=\"{RelationshipNamespace}/styles\" Target=\"styles.xml\"/></Relationships>");
+        writer.Write($"\" Type=\"{RelationshipNamespace}/styles\" Target=\"styles.xml\"/>");
+        if (HasCheckboxes)
+        {
+            writer.Write("<Relationship Id=\"rId");
+            writer.Write(_sheets.Count + 2);
+            writer.Write($"\" Type=\"{CheckboxPart.RelationshipType}\" Target=\"{CheckboxPart.Target}\"/>");
+        }
+
+        writer.Write("</Relationships>");
     }
 
     private void ValidateSheetName(string name)

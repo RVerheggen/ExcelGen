@@ -60,4 +60,19 @@ public sealed class ExcelColumnAttribute : Attribute
     /// Whether the web or email address of a <see cref="Uri"/> can be clicked. Has no effect on other types.
     /// </summary>
     public bool IsLink { get; set; } = true;
+
+    /// <summary>
+    /// How <c>bool</c> values are shown: as TRUE and FALSE, as 1 and 0, or as checkboxes.
+    /// </summary>
+    public BooleanStyle BooleanStyle { get; set; } = BooleanStyle.TrueFalse;
+
+    /// <summary>
+    /// Text for <c>true</c>, used together with <see cref="FalseText"/>. An empty text gives an empty cell.
+    /// </summary>
+    public string? TrueText { get; set; }
+
+    /// <summary>
+    /// Text for <c>false</c>, used together with <see cref="TrueText"/>. An empty text gives an empty cell.
+    /// </summary>
+    public string? FalseText { get; set; }
 }

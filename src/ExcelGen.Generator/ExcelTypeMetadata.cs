@@ -54,6 +54,10 @@ internal static class ExcelTypeMetadata
                IsUri(type);
     }
 
+    public static bool IsBoolean(ITypeSymbol type) =>
+        (TryGetNullableUnderlyingType(type, out var underlyingType) ? underlyingType! : type).SpecialType ==
+        SpecialType.System_Boolean;
+
     public static bool IsUri(ITypeSymbol type) =>
         type is
         {

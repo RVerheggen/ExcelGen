@@ -120,6 +120,25 @@ public static partial class ExcelGenRuntime
     }
 
     /// <summary>
+    /// Allows checkboxes in the workbook, which need an extra part in the file.
+    /// </summary>
+    public static void EnableCheckboxes(ExcelWorkbook workbook)
+    {
+        if (workbook == null) throw new ArgumentNullException(nameof(workbook));
+
+        WorkbookFactory.Unwrap(workbook).HasCheckboxes = true;
+    }
+
+    /// <summary>
+    /// Writes a checkbox. Requires <see cref="EnableCheckboxes"/>.
+    /// </summary>
+    public static void SetCheckbox(ExcelWorksheet worksheet, int row, int col, bool? value)
+    {
+        if (value.HasValue)
+            Unwrap(worksheet).WriteCheckbox(row, col, value.GetValueOrDefault());
+    }
+
+    /// <summary>
     /// Writes a web or email address that can be clicked. Other addresses, and those longer than 255 characters,
     /// are written as text.
     /// </summary>
