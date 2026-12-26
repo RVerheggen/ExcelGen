@@ -34,6 +34,11 @@ jobs:
             echo "::error::Tag '$TAG' is not on master."
             exit 1
           fi
+          # Previews leave the list alone, because it does not accept versions with a suffix.
+          if [[ "$version" != *-* && "$(grep -c '^EXCELGEN' src/ExcelGen.Generator/AnalyzerReleases.Unshipped.md)" != 0 ]]; then
+            echo "::error::Move the compiler messages from AnalyzerReleases.Unshipped.md to AnalyzerReleases.Shipped.md first. See docs/Releasing.md."
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
         env:
           TAG: ${{ github.event.release.tag_name }}

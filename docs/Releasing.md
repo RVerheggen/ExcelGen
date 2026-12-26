@@ -2,6 +2,8 @@
 
 Publishing a GitHub release tests ExcelGen and publishes the package to nuget.org.
 
+Before a version without a suffix, such as `1.0.0`, move the compiler messages in `src/ExcelGen.Generator` from `AnalyzerReleases.Unshipped.md` to `AnalyzerReleases.Shipped.md`, under a heading such as `## Release 1.0.0`. Merge that first, because the release stops if there are still messages in the unshipped file. Previews skip this step.
+
 1. Create a release on GitHub from `master` with a new tag, for example `v0.1.0-preview.1` or `v1.0.0`.
 2. Tick *Set as a pre-release* when the version has a suffix such as `-preview.1`.
 3. Publish the release. The *Release* workflow takes the version from the tag, runs all checks, and then waits.
