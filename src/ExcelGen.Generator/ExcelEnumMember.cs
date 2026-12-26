@@ -1,3 +1,5 @@
 namespace ExcelGen.Generator;
 
-internal sealed record ExcelEnumMember(string Name, string Value);
+/// <param name="Value">The number behind the member.</param>
+/// <param name="Text">The C# expression with its text.</param>
+internal sealed record ExcelEnumMember(string Value, string Text);

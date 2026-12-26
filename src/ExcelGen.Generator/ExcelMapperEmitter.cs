@@ -286,7 +286,7 @@ internal static class ExcelMapperEmitter
     private static MemberDeclarationSyntax CreateGetEnumNameMethod(ExcelEnumModel model, string nullable)
     {
         var cases = string.Concat(model.Members.Select(static member =>
-            $"case {member.Value}: return {GeneratorHelpers.Literal(member.Name)};"));
+            $"case {member.Value}: return {member.Text};"));
 
         return ParseMemberDeclaration(
             $"private static string{nullable} GetEnumName({model.FullName}? value) {{ " +
