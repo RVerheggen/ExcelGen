@@ -1,8 +1,8 @@
 namespace ExcelGen.Generator;
 
 /// <summary>
-/// Everything needed to generate one column. Options are null when they are not configured, and IsLink is null
-/// for columns that do not hold an address.
+/// Everything needed to generate one column. Options are null when they are not configured. IsLink and
+/// Boolean are null for columns that do not hold an address or bool.
 /// </summary>
 internal sealed record ExcelColumnModel(
     int ExcelIndex,
@@ -18,4 +18,5 @@ internal sealed record ExcelColumnModel(
     int? WrapText,
     bool IsNullable,
     bool? IsLink,
+    ExcelBooleanModel? Boolean,
     ExcelDateType DateType);

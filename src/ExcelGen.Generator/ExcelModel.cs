@@ -57,5 +57,6 @@ internal sealed record ExcelModel(
             ExcelTypeMetadata.IsUri(column.Property.Type)
                 ? !bool.TryParse(ExcelTypeMetadata.GetColumnArgument(column.Property, "IsLink"), out var isLink) || isLink
                 : null,
+            ExcelBooleanModel.Create(column.Property),
             ExcelTypeMetadata.GetDateType(column.Property.Type));
 }

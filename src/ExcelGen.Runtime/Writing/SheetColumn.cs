@@ -21,6 +21,7 @@ internal sealed class SheetColumn
 
     private CellStart? _timeOfDay;
     private CellStart? _link;
+    private CellStart? _checkbox;
     private NumberFormatMeasurer? _measurer;
     private FontMetrics? _dataFont;
     private FontMetrics? _headerFont;
@@ -72,6 +73,9 @@ internal sealed class SheetColumn
         var style = GetStyle(sheetStyle);
         return _link = CellStart.Get(styles.GetIndex(style with { Font = style.Font with { IsLink = true } }));
     }
+
+    public CellStart GetCheckbox(CellStyle sheetStyle, StyleTable styles) =>
+        _checkbox ??= CellStart.Get(styles.GetIndex(GetStyle(sheetStyle) with { IsCheckbox = true }));
 
     public void MeasureText(string text, bool isHeader) =>
         AddWidth((isHeader ? HeaderFont : DataFont).Measure(text));

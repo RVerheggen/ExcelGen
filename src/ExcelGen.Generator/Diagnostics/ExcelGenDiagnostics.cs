@@ -144,4 +144,12 @@ internal static class ExcelGenDiagnostics
             Category,
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor InvalidBooleanSetting =
+        new("EXCELGEN018",
+            "Invalid boolean setting",
+            "Property '{0}' on type '{1}' has an invalid boolean setting: {2}",
+            Category,
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
 }

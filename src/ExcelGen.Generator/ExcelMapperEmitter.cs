@@ -43,13 +43,20 @@ internal static class ExcelMapperEmitter
                 .Select(model => CreateGetEnumNameMethod(model, nullable))
                 .ToArray());
 
-    private static MethodDeclarationSyntax CreateAddSheetMethod(ExcelModel model) =>
-        GeneratorHelpers.VoidMethod(
+    private static MethodDeclarationSyntax CreateAddSheetMethod(ExcelModel model)
+    {
+        var statements = new List<StatementSyntax>();
+        if (model.Columns.Any(static column => column.Boolean is { Style: ExcelBooleanStyle.Checkbox }))
+            statements.Add(ParseStatement("ExcelGenRuntime.EnableCheckboxes(wb);"));
+        statements.Add(ParseStatement("ExcelGenRuntime.AddSheet(wb, sheetName, items, WriteSheet);"));
+
+        return GeneratorHelpers.VoidMethod(
             "AddSheet",
-            [ParseStatement("ExcelGenRuntime.AddSheet(wb, sheetName, items, WriteSheet);")],
+            statements,
             GeneratorHelpers.Parameter("wb", "ExcelWorkbook"),
             GeneratorHelpers.Parameter("sheetName", "string"),
             GeneratorHelpers.Parameter("items", $"IEnumerable<{model.Type.FullName}>"));
+    }
 
     private static MethodDeclarationSyntax CreateWriteSheetMethod(ExcelModel model)
     {
@@ -159,12 +166,16 @@ internal static class ExcelMapperEmitter
                 { Enum: not null } => $"GetEnumName({property})",
                 { IsSupportedType: false } => $"(object{nullable}){property}",
                 { IsLink: false } => $"{property}?.OriginalString",
+                { Boolean: { TrueText: { } trueText, FalseText: { } falseText } } =>
+                    ConvertBoolean(column, property, GetCellText(trueText, nullable), GetCellText(falseText, nullable), "null"),
+                { Boolean.Style: ExcelBooleanStyle.Number } => ConvertBoolean(column, property, "1L", "0L", "(long?)null"),
                 _ => property + GetDateConversion(column)
             };
             var method = column switch
             {
                 { DateType: ExcelDateType.TimeOnly } => "SetTimeOfDay",
                 { IsLink: true } => "SetLink",
+                { Boolean.Style: ExcelBooleanStyle.Checkbox } => "SetCheckbox",
                 _ => "SetCellValue"
             };
             statements.Add(ParseStatement($"ExcelGenRuntime.{method}(ws, rowIndex, {column.ExcelIndex}, {value});"));
@@ -177,6 +188,21 @@ internal static class ExcelMapperEmitter
             GeneratorHelpers.Parameter("rowIndex", "int"),
             GeneratorHelpers.Parameter("item", model.Type.FullName));
     }
+
+    // Reads the property only once, with syntax that C# 7.3 also supports.
+    private static string ConvertBoolean(
+        ExcelColumnModel column,
+        string property,
+        string trueValue,
+        string falseValue,
+        string nullValue) =>
+        column.IsNullable
+            ? $"{property} is bool value{column.ExcelIndex} ? (value{column.ExcelIndex} ? {trueValue} : {falseValue}) : {nullValue}"
+            : $"{property} ? {trueValue} : {falseValue}";
+
+    // Without a text, the cell is left out and stays really empty.
+    private static string GetCellText(string text, string nullable) =>
+        text.Length == 0 ? $"(string{nullable})null" : GeneratorHelpers.Literal(text);
 
     // Converting here instead of in the runtime also supports these types on .NET 6 and 7, which use the
     // .NET Standard build. Excel cannot store an offset, so the local date and time are exported.

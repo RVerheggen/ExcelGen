@@ -51,6 +51,8 @@ IsHidden | Supported | Hide or explicitly show the entire generated column
 HorizontalAlignment | Supported | Set horizontal alignment for the entire generated column
 VerticalAlignment | Supported | Set vertical alignment for the entire generated column
 IsLink | Supported | Set to `false` to write a `Uri` as text instead of a [clickable link](#links)
+BooleanStyle | Supported | Show a `bool` as `TrueFalse` (default), `Number` or `Checkbox`; see [Booleans](#booleans)
+TrueText, FalseText | Supported | Show a `bool` as your own texts; see [Booleans](#booleans)
 WrapText | Supported | Override class-level wrapping with `None` or `Wrap`; defaults to `Inherit`
 
 ### Supported property types
@@ -58,7 +60,7 @@ WrapText | Supported | Override class-level wrapping with `None` or `Wrap`; defa
 Type | In Excel
 -----|---------
 `string` | Text
-`bool` | TRUE or FALSE
+`bool` | TRUE or FALSE, or [another style](#booleans)
 `byte`, `short`, `int`, `long`, `float`, `double`, `decimal` | Number
 `DateTime` | Date, or date and time when the value has a time
 `DateTimeOffset` | Its own date and time, without the offset: `14:00 +02:00` shows as `14:00`
@@ -91,6 +93,25 @@ public enum OrderStatus
 - Only `Name` is used, together with `ResourceType` for translated texts. A resource class must be public.
 - Combined `[Flags]` values without a name of their own show the names of the separate values.
 - `[Description]` is not used, because it often holds a longer explanation.
+
+### Booleans
+
+Excel shows `bool` values as TRUE and FALSE, in the language of the reader. You can choose something else for each column:
+
+```csharp
+[ExcelColumn(BooleanStyle = BooleanStyle.Number)]     // 1 or 0
+public bool IsPaid { get; set; }
+
+[ExcelColumn(BooleanStyle = BooleanStyle.Checkbox)]   // a checkbox that can be clicked
+public bool IsPacked { get; set; }
+
+[ExcelColumn(TrueText = "Yes", FalseText = "No")]     // your own texts
+public bool IsShipped { get; set; }
+```
+
+- Checkboxes need a recent version of Excel, such as Microsoft 365. The cells still contain TRUE or FALSE, which is what other programs show.
+- Set both texts. An empty text gives an empty cell, for example `TrueText = "✓", FalseText = ""`.
+- `null` always gives an empty cell.
 
 ### Links
 
@@ -144,5 +165,5 @@ Widths are estimated from built-in character widths, because the exact rendering
 - Assigning zero or a negative `Order` explicitly is invalid. To use implicit ordering, omit `Order` instead of assigning `0` or `-1`.
 - Explicit `Width` and `FontSize` values must be greater than zero. The largest `FontSize` is 409.
 - `WrapText.Inherit` is valid only on `ExcelColumnAttribute`; using it on `ExcelClassAttribute` is invalid.
-- Invalid casted wrap-text or alignment enum values produce `EXCELGEN016`.
+- Invalid casted wrap-text, alignment or `BooleanStyle` enum values produce `EXCELGEN016`.
 - Generic, nested, static, and non-public `[ExcelClass]` types are not supported.

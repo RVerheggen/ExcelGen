@@ -39,6 +39,7 @@ internal static class ExcelGenValidator
         isValid &= ValidateColumnWidths(type, properties, diagnostics);
         isValid &= ValidateColumnFormatting(type, properties, diagnostics);
         isValid &= ValidateNumberFormats(type, properties, diagnostics);
+        isValid &= ValidateBooleanSettings(type, properties, diagnostics);
         ValidateOrderGaps(type, properties, diagnostics);
         return isValid;
     }
@@ -148,7 +149,8 @@ internal static class ExcelGenValidator
             if (string.IsNullOrWhiteSpace(format) ||
                 !ExcelTypeMetadata.IsSupportedType(property.Type) ||
                 !ExcelTypeMetadata.TryGetNullableUnderlyingType(property.Type, out var underlyingType) ||
-                ExcelTypeMetadata.IsSupportedFormatType(underlyingType!))
+                ExcelTypeMetadata.IsSupportedFormatType(underlyingType!) ||
+                ExcelBooleanModel.Create(property) is { Style: ExcelBooleanStyle.Number })
             {
                 continue;
             }
@@ -291,6 +293,14 @@ internal static class ExcelGenValidator
                 -1,
                 1,
                 diagnostics);
+            isValid &= ValidateFormattingValue(
+                type,
+                property,
+                "BooleanStyle",
+                ExcelTypeMetadata.GetColumnEnumArgument(property, "BooleanStyle"),
+                0,
+                2,
+                diagnostics);
         }
 
         return isValid;
@@ -387,6 +397,46 @@ internal static class ExcelGenValidator
         }
 
         return null;
+    }
+
+    private static bool ValidateBooleanSettings(
+        INamedTypeSymbol type,
+        IEnumerable<IPropertySymbol> properties,
+        ICollection<DiagnosticInfo> diagnostics)
+    {
+        var isValid = true;
+        foreach (var property in properties)
+        {
+            if (GetBooleanProblem(property) is not { } problem)
+                continue;
+
+            diagnostics.Add(DiagnosticInfo.Create(
+                ExcelGenDiagnostics.InvalidBooleanSetting,
+                GetLocation(type, property),
+                property.Name,
+                type.Name,
+                problem));
+            isValid = false;
+        }
+
+        return isValid;
+    }
+
+    private static string? GetBooleanProblem(IPropertySymbol property)
+    {
+        var style = ExcelTypeMetadata.GetColumnEnumArgument(property, "BooleanStyle");
+        var hasTrueText = ExcelTypeMetadata.GetColumnArgument(property, "TrueText") != null;
+        var hasFalseText = ExcelTypeMetadata.GetColumnArgument(property, "FalseText") != null;
+        if (style == null && !hasTrueText && !hasFalseText)
+            return null;
+
+        if (!ExcelTypeMetadata.IsBoolean(property.Type))
+            return "BooleanStyle, TrueText and FalseText only work on bool properties";
+        if ((hasTrueText || hasFalseText) && style is not (null or 0))
+            return "TrueText and FalseText cannot be combined with another BooleanStyle";
+        return hasTrueText == hasFalseText
+            ? null
+            : "TrueText and FalseText must both be set; use an empty text for an empty cell";
     }
 
     private static void ValidateOrderGaps(

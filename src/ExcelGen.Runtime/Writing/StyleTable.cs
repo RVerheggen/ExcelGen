@@ -13,14 +13,16 @@ internal sealed class StyleTable
     private const int FirstCustomFormatId = 164;
     private const int InitialCapacity = 8;
 
+    private readonly bool _allowsCheckboxes;
     private readonly Dictionary<CellStyle, int> _indexes = new(InitialCapacity);
     private readonly List<CellStyle> _styles = new(InitialCapacity);
     private readonly List<FontStyle> _fonts = new();
     private readonly List<string> _fills = new();
     private readonly List<string> _formats = new();
 
-    public StyleTable()
+    public StyleTable(bool allowsCheckboxes)
     {
+        _allowsCheckboxes = allowsCheckboxes;
         // Index 0 is the workbook default.
         GetIndex(CellStyle.Default);
     }
@@ -29,6 +31,10 @@ internal sealed class StyleTable
     {
         if (_indexes.TryGetValue(style, out var index))
             return index;
+
+        // Excel considers a file damaged when the part that describes the checkbox is missing.
+        if (style.IsCheckbox && !_allowsCheckboxes)
+            throw new InvalidOperationException("Call EnableCheckboxes for the workbook before writing checkboxes.");
 
         AddIfMissing(_fonts, style.Font);
         if (style.Fill != null)
@@ -135,7 +141,10 @@ internal sealed class StyleTable
         writer.Write("\" vertical=\"");
         writer.Write(GetName(style.Vertical));
         writer.Write("\"");
-        writer.Write(style.Wrap ? " wrapText=\"1\"/></xf>" : "/></xf>");
+        writer.Write(style.Wrap ? " wrapText=\"1\"/>" : "/>");
+        if (style.IsCheckbox)
+            writer.Write(CheckboxPart.StyleExtension);
+        writer.Write("</xf>");
     }
 
     private static string GetName(ExcelHorizontalAlignment alignment) => alignment switch
