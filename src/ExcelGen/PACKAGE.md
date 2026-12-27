@@ -39,6 +39,14 @@ workbook.SaveTo(stream);
 
 Your data is read when you save, so keep a database connection open until then. For smaller files that take longer to write, pass `CompressionLevel.Optimal` when saving.
 
+## Rows straight from a database
+
+On .NET 8 and higher, rows can be written as they come in, so they are never in memory all at once:
+
+```csharp
+await db.Orders.AsNoTracking().AsAsyncEnumerable().ToExcel().SaveAsAsync("orders.xlsx");
+```
+
 ## Benchmarks
 
 Exporting 50,000 rows with 10 columns:

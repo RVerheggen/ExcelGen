@@ -29,6 +29,27 @@ public static partial class ExcelGenRuntime
         workbook.Package.AddSheet(new SheetSource<T>(name, items, write));
     }
 
+#if NET8_0_OR_GREATER
+    /// <summary>
+    /// Adds a sheet with rows that come in while the workbook is saved. Such a workbook can only be saved asynchronously.
+    /// </summary>
+    public static void AddAsyncSheet<T>(
+        ExcelWorkbook workbook,
+        string name,
+        IAsyncEnumerable<T> items,
+        Action<ExcelWorksheet> start,
+        Action<ExcelWorksheet, int, T> writeRow,
+        Action<ExcelWorksheet, int>? writeTotals)
+    {
+        if (workbook == null) throw new ArgumentNullException(nameof(workbook));
+        if (items == null) throw new ArgumentNullException(nameof(items));
+        if (start == null) throw new ArgumentNullException(nameof(start));
+        if (writeRow == null) throw new ArgumentNullException(nameof(writeRow));
+
+        workbook.Package.AddSheet(new AsyncSheetSource<T>(name, items, start, writeRow, writeTotals));
+    }
+#endif
+
     public static void SetHeaderCell(ExcelWorksheet worksheet, int row, int col, string text) =>
         Unwrap(worksheet).WriteHeader(row, col, text);
 

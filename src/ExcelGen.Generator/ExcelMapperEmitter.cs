@@ -11,29 +11,32 @@ namespace ExcelGen.Generator;
 
 internal static class ExcelMapperEmitter
 {
-    public static string Emit(ExcelModel model, bool supportsNullable)
+    public static string Emit(ExcelModel model, bool supportsNullable, bool supportsAsync)
     {
         var compilationUnit = CompilationUnit()
             .AddUsings(
                 GeneratorHelpers.Using("System.Collections.Generic"))
             .AddMembers(
                 NamespaceDeclaration(ParseName("ExcelGen.Runtime"))
-                    .AddMembers(CreateMapperClass(model, supportsNullable ? "?" : string.Empty)));
+                    .AddMembers(CreateMapperClass(model, supportsNullable ? "?" : string.Empty, supportsAsync)));
 
         return compilationUnit.ToGeneratedSource(supportsNullable);
     }
 
-    private static ClassDeclarationSyntax CreateMapperClass(ExcelModel model, string nullable) =>
+    private static ClassDeclarationSyntax CreateMapperClass(ExcelModel model, string nullable, bool supportsAsync) =>
         GeneratorHelpers.GeneratedClass($"{model.Type.Name}_ExcelMapper")
             .AddModifiers(Token(SyntaxKind.InternalKeyword), Token(SyntaxKind.StaticKeyword))
             .AddMembers(
-                CreateAddSheetMethod(model),
+                CreateAddSheetMethod(model, isAsync: false),
+                CreateStartSheetMethod(model),
                 CreateWriteSheetMethod(model),
                 CreateWriteHeaderMethod(model),
                 CreateWriteRowMethod(model, nullable),
                 CreateApplyColumnStylesMethod(model),
                 CreateApplyColumnWidthsMethod(model),
                 CreateApplyColumnVisibilityMethod(model))
+            .AddMembers(supportsAsync ? [CreateAddSheetMethod(model, isAsync: true)] : [])
+            .AddMembers(HasTotals(model) ? [CreateWriteTotalsMethod(model)] : [])
             .AddMembers(model.Columns
                 .Select(static column => column.Enum)
                 .OfType<ExcelEnumModel>()
@@ -41,22 +44,24 @@ internal static class ExcelMapperEmitter
                 .Select(model => CreateGetEnumNameMethod(model, nullable))
                 .ToArray());
 
-    private static MethodDeclarationSyntax CreateAddSheetMethod(ExcelModel model)
+    private static MethodDeclarationSyntax CreateAddSheetMethod(ExcelModel model, bool isAsync)
     {
         var statements = new List<StatementSyntax>();
         if (model.Columns.Any(static column => column.Boolean is { Style: ExcelBooleanStyle.Checkbox }))
             statements.Add(ParseStatement("ExcelGenRuntime.EnableCheckboxes(wb);"));
-        statements.Add(ParseStatement("ExcelGenRuntime.AddSheet(wb, sheetName, items, WriteSheet);"));
+        statements.Add(ParseStatement(isAsync
+            ? $"ExcelGenRuntime.{GeneratorNames.AddAsyncSheetMethod}(wb, sheetName, items, StartSheet, WriteRow, {(HasTotals(model) ? "WriteTotals" : "null")});"
+            : "ExcelGenRuntime.AddSheet(wb, sheetName, items, WriteSheet);"));
 
         return GeneratorHelpers.VoidMethod(
             "AddSheet",
             statements,
             GeneratorHelpers.Parameter("wb", "ExcelWorkbook"),
             GeneratorHelpers.Parameter("sheetName", "string"),
-            GeneratorHelpers.Parameter("items", $"IEnumerable<{model.Type.FullName}>"));
+            GeneratorHelpers.Parameter("items", $"{(isAsync ? "IAsyncEnumerable" : "IEnumerable")}<{model.Type.FullName}>"));
     }
 
-    private static MethodDeclarationSyntax CreateWriteSheetMethod(ExcelModel model)
+    private static MethodDeclarationSyntax CreateStartSheetMethod(ExcelModel model)
     {
         var statements = new List<StatementSyntax>();
 
@@ -70,13 +75,25 @@ internal static class ExcelMapperEmitter
         statements.Add(ParseStatement("ApplyExplicitColumnWidths(ws);"));
         statements.Add(ParseStatement("ApplyColumnVisibility(ws);"));
         statements.Add(ParseStatement("WriteHeader(ws);"));
+
+        return GeneratorHelpers.VoidMethod(
+            "StartSheet",
+            statements,
+            GeneratorHelpers.Parameter("ws", "ExcelWorksheet"));
+    }
+
+    private static MethodDeclarationSyntax CreateWriteSheetMethod(ExcelModel model)
+    {
+        var statements = new List<StatementSyntax>();
+        statements.Add(ParseStatement("StartSheet(ws);"));
         statements.Add(ParseStatement("int row = 2;"));
         statements.Add(ParseStatement(
             "foreach (var it in items) { " +
             "if (it is null) throw new global::System.InvalidOperationException(" +
             "\"Item \" + (row - 1) + \" of the list is null. Remove null items before exporting.\"); " +
             "WriteRow(ws, row++, it); }"));
-        AddTotalsStatement(model, statements);
+        if (HasTotals(model))
+            statements.Add(ParseStatement("WriteTotals(ws, row);"));
 
         return GeneratorHelpers.VoidMethod(
             "WriteSheet",
@@ -85,18 +102,21 @@ internal static class ExcelMapperEmitter
             GeneratorHelpers.Parameter("items", $"IEnumerable<{model.Type.FullName}>"));
     }
 
-    private static void AddTotalsStatement(ExcelModel model, ICollection<StatementSyntax> statements)
-    {
-        if (model.Columns.All(static column => column.Total == ExcelTotal.None))
-            return;
+    private static bool HasTotals(ExcelModel model) =>
+        model.Columns.Any(static column => column.Total != ExcelTotal.None);
 
+    private static MethodDeclarationSyntax CreateWriteTotalsMethod(ExcelModel model)
+    {
         var labelColumn = model.Columns
             .Where(static column => column.IsHidden != true)
             .OrderBy(static column => column.ExcelIndex)
             .FirstOrDefault();
         var labelIndex = model.TotalLabel.Length > 0 && labelColumn is { Total: ExcelTotal.None } ? labelColumn.ExcelIndex : 0;
-        statements.Add(ParseStatement(
-            $"ExcelGenRuntime.WriteTotals(ws, row, {labelIndex}, {GeneratorHelpers.Literal(model.TotalLabel)});"));
+        return GeneratorHelpers.VoidMethod(
+            "WriteTotals",
+            [ParseStatement($"ExcelGenRuntime.WriteTotals(ws, row, {labelIndex}, {GeneratorHelpers.Literal(model.TotalLabel)});")],
+            GeneratorHelpers.Parameter("ws", "ExcelWorksheet"),
+            GeneratorHelpers.Parameter("row", "int"));
     }
 
     private static void AddFontStatement(ExcelModel model, ICollection<StatementSyntax> statements)

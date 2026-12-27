@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace ExcelGen.Runtime.Writing;
 
@@ -30,46 +32,101 @@ internal sealed class WorkbookPackage
 
     public void Save(Stream stream, CompressionLevel compression)
     {
-        if (_sheets.Count == 0)
-            throw new InvalidOperationException("A workbook needs at least one worksheet.");
+        // Checked first, so that nothing has been written to the stream yet.
+        if (_sheets.Find(static sheet => sheet.IsAsync) is { } asyncSheet)
+        {
+            throw new InvalidOperationException(
+                $"The rows of sheet '{asyncSheet.Name}' come in asynchronously. Save with SaveAsAsync, SaveToAsync or ToByteArrayAsync.");
+        }
 
         using var writer = new Utf8Writer();
         var styles = new StyleTable(HasCheckboxes);
+        using var archive = CreateArchive(stream);
+        WriteFirstEntries(archive, writer, compression);
+        for (var index = 0; index < _sheets.Count; index++)
+        {
+            using var entry = OpenEntry(archive, writer, GetEntryName(index), compression);
+            _sheets[index].Write(writer, entry, styles);
+            writer.Flush();
+        }
+
+        WriteLastEntries(archive, writer, styles, compression);
+    }
+
+    /// <summary>
+    /// Waits for rows that come in asynchronously. Writing to the stream is synchronous.
+    /// </summary>
+    public async Task SaveAsync(Stream stream, CompressionLevel compression, CancellationToken cancellationToken)
+    {
+        using var writer = new Utf8Writer();
+        var styles = new StyleTable(HasCheckboxes);
+        using var archive = CreateArchive(stream);
+        WriteFirstEntries(archive, writer, compression);
+        for (var index = 0; index < _sheets.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            using var entry = OpenEntry(archive, writer, GetEntryName(index), compression);
+            await _sheets[index].WriteAsync(writer, entry, styles, cancellationToken).ConfigureAwait(false);
+            writer.Flush();
+        }
+
+        WriteLastEntries(archive, writer, styles, compression);
+    }
+
+    private ZipArchive CreateArchive(Stream stream)
+    {
+        if (_sheets.Count == 0)
+            throw new InvalidOperationException("A workbook needs at least one worksheet.");
+
 #if !NET8_0_OR_GREATER
         // On .NET Framework, ZipArchive asks every stream for its position.
         if (!stream.CanSeek)
             stream = new PositionTrackingStream(stream);
 #endif
-        using var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true);
-        WriteEntry("[Content_Types].xml", _ => WriteContentTypes(writer));
-        WriteEntry("_rels/.rels", _ => writer.Write(
+        return new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true);
+    }
+
+    private void WriteFirstEntries(ZipArchive archive, Utf8Writer writer, CompressionLevel compression)
+    {
+        WriteEntry(archive, writer, "[Content_Types].xml", compression, WriteContentTypes);
+        WriteEntry(archive, writer, "_rels/.rels", compression, static writer => writer.Write(
             $"<Relationships xmlns=\"{PackageNamespace}/relationships\"><Relationship Id=\"rId1\" " +
             $"Type=\"{RelationshipNamespace}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"));
-        WriteEntry("xl/workbook.xml", _ => WriteWorkbook(writer));
-        WriteEntry("xl/_rels/workbook.xml.rels", _ => WriteWorkbookRelationships(writer));
-        for (var index = 0; index < _sheets.Count; index++)
-        {
-            var sheet = _sheets[index];
-            WriteEntry(
-                FormattableString.Invariant($"xl/worksheets/sheet{index + 1}.xml"),
-                entry => sheet.Write(writer, entry, styles));
-        }
+        WriteEntry(archive, writer, "xl/workbook.xml", compression, WriteWorkbook);
+        WriteEntry(archive, writer, "xl/_rels/workbook.xml.rels", compression, WriteWorkbookRelationships);
+    }
 
+    private void WriteLastEntries(ZipArchive archive, Utf8Writer writer, StyleTable styles, CompressionLevel compression)
+    {
         if (HasCheckboxes)
-            WriteEntry(CheckboxPart.EntryName, _ => writer.Write(CheckboxPart.Content));
+            WriteEntry(archive, writer, CheckboxPart.EntryName, compression, static writer => writer.Write(CheckboxPart.Content));
 
         // Last, because the sheets determine which styles exist.
-        WriteEntry("xl/styles.xml", _ => styles.Write(writer));
-
-        void WriteEntry(string name, Action<Stream> write)
-        {
-            using var entry = archive.CreateEntry(name, compression).Open();
-            writer.SetTarget(entry);
-            writer.Write("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n");
-            write(entry);
-            writer.Flush();
-        }
+        WriteEntry(archive, writer, "xl/styles.xml", compression, styles.Write);
     }
+
+    private static void WriteEntry(
+        ZipArchive archive,
+        Utf8Writer writer,
+        string name,
+        CompressionLevel compression,
+        Action<Utf8Writer> write)
+    {
+        using var entry = OpenEntry(archive, writer, name, compression);
+        write(writer);
+        writer.Flush();
+    }
+
+    private static Stream OpenEntry(ZipArchive archive, Utf8Writer writer, string name, CompressionLevel compression)
+    {
+        var entry = archive.CreateEntry(name, compression).Open();
+        writer.SetTarget(entry);
+        writer.Write("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n");
+        return entry;
+    }
+
+    private static string GetEntryName(int index) =>
+        FormattableString.Invariant($"xl/worksheets/sheet{index + 1}.xml");
 
     private void WriteContentTypes(Utf8Writer writer)
     {

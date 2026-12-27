@@ -44,27 +44,38 @@ public sealed class ExcelGenGenerator : IIncrementalGenerator
         var supportsNullable = context.ParseOptionsProvider
             .Select(static (options, _) => options is CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp8 });
 
-        context.RegisterSourceOutput(models.Combine(supportsNullable), static (output, pair) =>
-            output.AddSource($"{pair.Left.Type.Name}_ExcelMapper.g.cs", ExcelMapperEmitter.Emit(pair.Left, pair.Right)));
+        var supportsAsync = context.CompilationProvider.Select(static (compilation, _) => SupportsAsyncRows(compilation));
+
+        context.RegisterSourceOutput(models.Combine(supportsNullable).Combine(supportsAsync), static (output, input) =>
+        {
+            var ((model, supportsNullable), supportsAsync) = input;
+            output.AddSource(
+                $"{model.Type.Name}_ExcelMapper.g.cs",
+                ExcelMapperEmitter.Emit(model, supportsNullable, supportsAsync));
+        });
 
         var seesOtherExtensions = context.CompilationProvider
             .Select(static (compilation, _) => SeesExtensionsOfAnotherProject(compilation));
 
         context.RegisterSourceOutput(
-            dispatcherTypes.Combine(supportsNullable).Combine(seesOtherExtensions),
+            dispatcherTypes.Combine(supportsNullable).Combine(seesOtherExtensions).Combine(supportsAsync),
             static (output, input) =>
             {
-                var ((types, supportsNullable), seesOtherExtensions) = input;
+                var (((types, supportsNullable), seesOtherExtensions), supportsAsync) = input;
                 if (types.Count > 0)
                 {
                     output.AddSource(
                         "ExcelGen_Dispatcher.g.cs",
-                        ExcelDispatcherEmitter.Emit(types, supportsNullable, seesOtherExtensions));
+                        ExcelDispatcherEmitter.Emit(types, supportsNullable, seesOtherExtensions, supportsAsync));
                 }
             });
 
         RegisterDiagnostics(context, candidates, duplicateNames);
     }
+
+    // Only the .NET 8 build of ExcelGen can read rows asynchronously.
+    private static bool SupportsAsyncRows(Compilation compilation) =>
+        compilation.GetTypeByMetadataName(GeneratorNames.Runtime)?.GetMembers(GeneratorNames.AddAsyncSheetMethod).Length > 0;
 
     // True when a referenced project uses ExcelGen and shares its internals with this one.
     private static bool SeesExtensionsOfAnotherProject(Compilation compilation) =>
