@@ -76,7 +76,7 @@ Type | In Excel
 Enums | The name of the value, or [your own text](#enum-texts)
 `Uri` | [Clickable link](#links)
 
-The nullable versions are supported too, and `null` gives an empty cell. Other types produce `EXCELGEN003` and are written as text where Excel has no matching type.
+The nullable versions are supported too, and `null` gives an empty cell. So does a `char` that was never set. Other types produce `EXCELGEN003` and are written as text where Excel has no matching type.
 
 Excel cannot store time zones. To compare `DateTimeOffset` values with different offsets, convert them to the same one before exporting, for example with `ToUniversalTime`.
 
