@@ -12,6 +12,8 @@ internal sealed class StyleTable
     private const int FirstCustomFormatId = 164;
     private const int InitialCapacity = 8;
 
+    private const string LinkColor = "FF0563C1";
+
     private readonly bool _allowsCheckboxes;
     private readonly Dictionary<CellStyle, int> _indexes = new(InitialCapacity);
     private readonly List<CellStyle> _styles = new(InitialCapacity);
@@ -97,7 +99,13 @@ internal sealed class StyleTable
                 writer.Write("<u/>");
             writer.Write("<sz val=\"");
             writer.Write(font.Size);
-            writer.Write(font.IsLink ? "\"/><color rgb=\"FF0563C1\"/><name val=\"" : "\"/><name val=\"");
+            if ((font.Color ?? (font.IsLink ? LinkColor : null)) is { } color)
+            {
+                writer.Write("\"/><color rgb=\"");
+                writer.Write(color);
+            }
+
+            writer.Write("\"/><name val=\"");
             XmlText.Write(writer, font.Name);
             writer.Write("\"/></font>");
         }

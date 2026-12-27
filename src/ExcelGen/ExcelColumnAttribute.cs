@@ -57,6 +57,16 @@ public sealed class ExcelColumnAttribute : Attribute
     public ExcelWrapText WrapText { get; set; } = ExcelWrapText.Inherit;
 
     /// <summary>
+    /// Text color of the cells below the header, as hex string. Can use constants from <see cref="ExcelColors"/>.
+    /// </summary>
+    public string? TextColor { get; set; }
+
+    /// <summary>
+    /// Background color of the cells below the header, as hex string. Can use constants from <see cref="ExcelColors"/>.
+    /// </summary>
+    public string? BackgroundColor { get; set; }
+
+    /// <summary>
     /// Whether the web or email address of a <see cref="Uri"/> can be clicked. Has no effect on other types.
     /// </summary>
     public bool IsLink { get; set; } = true;

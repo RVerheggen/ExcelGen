@@ -58,6 +58,24 @@ public static partial class ExcelGenRuntime
         };
 
     /// <summary>
+    /// Set the text color (RGB) of the data cells in an Excel column.
+    /// </summary>
+    public static void SetColumnTextColor(ExcelWorksheet worksheet, int col, byte r, byte g, byte b) =>
+        Unwrap(worksheet).ConfigureColumn(col).TextColor = GetArgb(r, g, b);
+
+    /// <summary>
+    /// Set the background color (RGB) of the data cells in an Excel column. Call <see cref="CompleteRow"/> after
+    /// each row, so that cells without a value get the color too.
+    /// </summary>
+    public static void SetColumnBackgroundColor(ExcelWorksheet worksheet, int col, byte r, byte g, byte b) =>
+        Unwrap(worksheet).SetColumnFill(col, GetArgb(r, g, b));
+
+    /// <summary>
+    /// Give the remaining cells of a row the background color of their column.
+    /// </summary>
+    public static void CompleteRow(ExcelWorksheet worksheet, int row) => Unwrap(worksheet).CompleteRow(row);
+
+    /// <summary>
     /// Set column width by Excel character units. Takes precedence over automatic sizing.
     /// </summary>
     public static void SetColumnWidth(ExcelWorksheet worksheet, int col, double widthInCharUnits) =>

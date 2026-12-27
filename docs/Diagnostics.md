@@ -7,7 +7,7 @@ ExcelGen reports configuration problems during source generation.
 ID | Severity | Meaning
 ---|----------|--------
 EXCELGEN001 | Warning | An `[ExcelClass]` type has no public, readable instance properties annotated with `[ExcelColumn]`
-EXCELGEN002 | Warning | `HeaderBackgroundColor` is not a valid `#RRGGBB` value
+EXCELGEN002 | Warning | A color setting, such as `HeaderBackgroundColor` or `TextColor`, is not a valid `#RRGGBB` value
 EXCELGEN003 | Warning | An annotated property type is not supported
 EXCELGEN004 | Error | Two annotated properties resolve to the same column name, ignoring case
 EXCELGEN005 | Error | Two annotated properties use the same explicit order

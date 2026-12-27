@@ -19,6 +19,22 @@ public class FormattingDiagnosticTests
         Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity);
     }
 
+    [Theory]
+    [InlineData("[ExcelClass(HeaderTextColor = \"white\")]", "[ExcelColumn]", "'white' on 'Person'")]
+    [InlineData("[ExcelClass]", "[ExcelColumn(TextColor = \"#12345\")]", "'#12345' on 'Person.Name'")]
+    [InlineData("[ExcelClass]", "[ExcelColumn(BackgroundColor = \"\")]", "'' on 'Person.Name'")]
+    public void Reports_other_invalid_colors(string classAttribute, string columnAttribute, string message)
+    {
+        var result = GeneratorTestHarness.Run($$"""
+            using ExcelGen;
+            {{classAttribute}} public class Person { {{columnAttribute}} public string Name { get; set; } = ""; }
+            """);
+
+        var diagnostic = result.SingleDiagnostic("EXCELGEN002");
+        Assert.Contains(message, diagnostic.GetMessage(), StringComparison.Ordinal);
+        result.Compiles();
+    }
+
     [Fact]
     public void Reports_unsupported_property_type()
     {
