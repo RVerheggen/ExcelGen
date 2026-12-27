@@ -49,7 +49,7 @@ jobs:
         run: dotnet run --project tests/ExcelGen.Generator.Tests --configuration Release -p:TestedRuntime=netstandard2.0
       - name: Pack
         if: steps.changes.outputs.needed == 'true'
-        run: dotnet pack src/ExcelGen.Runtime --configuration Release --output artifacts ${VERSION:+-p:Version="$VERSION"}
+        run: dotnet pack src/ExcelGen --configuration Release --output artifacts ${VERSION:+-p:Version="$VERSION"}
         env:
           VERSION: ${{ inputs.version }}
       - uses: actions/upload-artifact@v7

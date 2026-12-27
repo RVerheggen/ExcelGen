@@ -1,7 +1,7 @@
 using ClosedXML.Excel;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Validation;
-using ExcelGen.Abstractions;
+using ExcelGen;
 using ExcelGen.Runtime;
 
 namespace ExcelGen.Generator.Tests;
@@ -11,7 +11,7 @@ internal static class ExcelFile
     /// <summary>Creates a workbook with one sheet, written by <paramref name="write"/> each time it is saved.</summary>
     public static ExcelWorkbook Create(string name, Action<ExcelWorksheet> write)
     {
-        var workbook = WorkbookFactory.Create();
+        var workbook = new ExcelWorkbook();
         AddSheet(workbook, name, write);
         return workbook;
     }

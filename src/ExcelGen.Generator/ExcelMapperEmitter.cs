@@ -15,9 +15,7 @@ internal static class ExcelMapperEmitter
     {
         var compilationUnit = CompilationUnit()
             .AddUsings(
-                GeneratorHelpers.Using("System.Collections.Generic"),
-                GeneratorHelpers.Using("ExcelGen.Abstractions"),
-                GeneratorHelpers.Using("ExcelGen.Runtime"))
+                GeneratorHelpers.Using("System.Collections.Generic"))
             .AddMembers(
                 NamespaceDeclaration(ParseName("ExcelGen.Runtime"))
                     .AddMembers(CreateMapperClass(model, supportsNullable ? "?" : string.Empty)));
@@ -328,9 +326,9 @@ internal static class ExcelMapperEmitter
 
     private static string GetWrapTextExpression(int value) => value switch
     {
-        -1 => "WrapText.Inherit",
-        0 => "WrapText.None",
-        1 => "WrapText.Wrap",
+        -1 => "ExcelWrapText.Inherit",
+        0 => "ExcelWrapText.None",
+        1 => "ExcelWrapText.Wrap",
         _ => throw new InvalidOperationException("Wrap-text value was not validated")
     };
 

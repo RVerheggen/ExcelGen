@@ -1,6 +1,5 @@
 using System.Runtime.Loader;
-using ExcelGen.Abstractions;
-using ExcelGen.Runtime;
+using ExcelGen;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -32,8 +31,8 @@ public sealed class GeneratedExportTests
         var result = GeneratorTestHarness.Run($$"""
             namespace {{modelNamespace}}
             {
-                [global::ExcelGen.Abstractions.ExcelClass]
-                public class Row { [global::ExcelGen.Abstractions.ExcelColumn] public int Id { get; set; } }
+                [global::ExcelGen.ExcelClass]
+                public class Row { [global::ExcelGen.ExcelColumn] public int Id { get; set; } }
             }
             """);
 
@@ -114,13 +113,13 @@ public sealed class GeneratedExportTests
         using var file = Export("""
             [ExcelClass(AutoSizeColumns = true)] public class Row
             {
-                [ExcelColumn(BooleanStyle = BooleanStyle.Number)] public bool Number { get; set; }
-                [ExcelColumn(BooleanStyle = BooleanStyle.Number, Format = "0.0")] public bool? OptionalNumber { get; set; }
+                [ExcelColumn(BooleanStyle = ExcelBooleanStyle.Number)] public bool Number { get; set; }
+                [ExcelColumn(BooleanStyle = ExcelBooleanStyle.Number, Format = "0.0")] public bool? OptionalNumber { get; set; }
                 [ExcelColumn(TrueText = "Yes \"!\"", FalseText = "No")] public bool Text { get; set; }
                 [ExcelColumn(TrueText = "Yes", FalseText = "")] public bool? OptionalText { get; set; }
-                [ExcelColumn(BooleanStyle = BooleanStyle.Checkbox)] public bool Checkbox { get; set; }
-                [ExcelColumn(BooleanStyle = BooleanStyle.Checkbox)] public bool? OptionalCheckbox { get; set; }
-                [ExcelColumn(BooleanStyle = BooleanStyle.TrueFalse)] public bool Normal { get; set; }
+                [ExcelColumn(BooleanStyle = ExcelBooleanStyle.Checkbox)] public bool Checkbox { get; set; }
+                [ExcelColumn(BooleanStyle = ExcelBooleanStyle.Checkbox)] public bool? OptionalCheckbox { get; set; }
+                [ExcelColumn(BooleanStyle = ExcelBooleanStyle.TrueFalse)] public bool Normal { get; set; }
             }
             """, """
             new[]
@@ -164,9 +163,9 @@ public sealed class GeneratedExportTests
         using var file = Export($$"""
             [ExcelClass(AutoSizeColumns = {{autoSize}}, FontSize = 20)] public class Row
             {
-                [ExcelColumn(ColumnName = "a")] public TimeOnly Time { get; set; } = new TimeOnly(23, 59, 59);
-                [ExcelColumn(ColumnName = "b")] public DateOnly Date { get; set; } = new DateOnly(2024, 12, 24);
-                [ExcelColumn(ColumnName = "c")] public DateTimeOffset Moment { get; set; } = new DateTimeOffset(2024, 12, 24, 13, 30, 0, TimeSpan.Zero);
+                [ExcelColumn(Name = "a")] public TimeOnly Time { get; set; } = new TimeOnly(23, 59, 59);
+                [ExcelColumn(Name = "b")] public DateOnly Date { get; set; } = new DateOnly(2024, 12, 24);
+                [ExcelColumn(Name = "c")] public DateTimeOffset Moment { get; set; } = new DateTimeOffset(2024, 12, 24, 13, 30, 0, TimeSpan.Zero);
             }
             """, "new[] { new Row() }.ToExcel()");
 
@@ -211,9 +210,9 @@ public sealed class GeneratedExportTests
     public void Automatic_sizing_leaves_room_for_filter_buttons_in_the_header_only()
     {
         const string Properties = """
-            [ExcelColumn(ColumnName = "Long header")] public int Header { get; set; }
-            [ExcelColumn(ColumnName = "Long header ", HorizontalAlignment = ExcelHorizontalAlignment.Center)] public int Centered { get; set; }
-            [ExcelColumn(ColumnName = "a")] public string Data { get; set; } = "A much longer value";
+            [ExcelColumn(Name = "Long header")] public int Header { get; set; }
+            [ExcelColumn(Name = "Long header ", HorizontalAlignment = ExcelHorizontalAlignment.Center)] public int Centered { get; set; }
+            [ExcelColumn(Name = "a")] public string Data { get; set; } = "A much longer value";
             """;
         using var file = Export($$"""
             [ExcelClass(AutoSizeColumns = true)] public class Plain { {{Properties}} }
@@ -295,7 +294,7 @@ public sealed class GeneratedExportTests
     public void Generated_code_compiles_with_the_default_language_version_of_dotnet_framework()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             namespace Demo
             {
                 public enum Kind { A }
@@ -316,7 +315,7 @@ public sealed class GeneratedExportTests
     {
         var result = GeneratorTestHarness.Run("""
             using System;
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             namespace Demo;
             [Obsolete] [ExcelClass] public class Row
             {
@@ -343,8 +342,7 @@ public sealed class GeneratedExportTests
             using System;
             using System.Collections.Generic;
             using System.Linq;
-            using ExcelGen.Abstractions;
-            using ExcelGen.Runtime;
+            using ExcelGen;
             namespace Demo;
             {{models}}
             public static class Program
@@ -353,7 +351,7 @@ public sealed class GeneratedExportTests
 
                 private static ExcelWorkbook Create(Action<ExcelWorkbook> addSheets)
                 {
-                    var workbook = WorkbookFactory.Create();
+                    var workbook = new ExcelWorkbook();
                     addSheets(workbook);
                     return workbook;
                 }

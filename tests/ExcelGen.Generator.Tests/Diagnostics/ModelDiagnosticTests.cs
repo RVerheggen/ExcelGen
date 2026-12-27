@@ -11,7 +11,7 @@ public class ModelDiagnosticTests
     public void Reports_unsupported_top_level_model_shapes(string declaration)
     {
         var result = GeneratorTestHarness.Run($$"""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             {{declaration}}
             """);
 
@@ -25,7 +25,7 @@ public class ModelDiagnosticTests
     public void Reports_nested_model_type()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             public class Container
             {
                 [ExcelClass] public class Person
@@ -44,7 +44,7 @@ public class ModelDiagnosticTests
     public void Reports_duplicate_generated_names_without_crashing()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             namespace First
             {
                 [ExcelClass] public class Person { [ExcelColumn] public string Name { get; set; } = ""; }
@@ -74,7 +74,7 @@ public class ModelDiagnosticTests
     public void Generates_valid_types_when_another_type_is_rejected()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class ValidPerson
             {
                 [ExcelColumn] public string Name { get; set; } = "";
@@ -96,7 +96,7 @@ public class ModelDiagnosticTests
     public void Reports_names_that_differ_only_in_case()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             namespace First { [ExcelClass] public class Person { [ExcelColumn] public int Age { get; set; } } }
             namespace Second { [ExcelClass] public class PERSON { [ExcelColumn] public int Age { get; set; } } }
             namespace Third { [ExcelClass] public class Book { [ExcelColumn] public int Pages { get; set; } } }

@@ -6,8 +6,8 @@ public class FormattingGenerationTests
     public void Generates_worksheet_and_column_formatting_in_layout_order()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
-            [ExcelClass(WrapText = WrapText.Wrap, AutoSizeColumns = true)]
+            using ExcelGen;
+            [ExcelClass(WrapText = ExcelWrapText.Wrap, AutoSizeColumns = true)]
             public class Person
             {
                 [ExcelColumn(
@@ -15,10 +15,10 @@ public class FormattingGenerationTests
                     IsHidden = true,
                     HorizontalAlignment = ExcelHorizontalAlignment.Center,
                     VerticalAlignment = ExcelVerticalAlignment.Top,
-                    WrapText = WrapText.None)]
+                    WrapText = ExcelWrapText.None)]
                 public string Name { get; set; } = "";
 
-                [ExcelColumn(IsHidden = false, WrapText = WrapText.Inherit)]
+                [ExcelColumn(IsHidden = false, WrapText = ExcelWrapText.Inherit)]
                 public string Notes { get; set; } = "";
             }
             """);
@@ -27,7 +27,7 @@ public class FormattingGenerationTests
         result.Compiles();
 
         var source = result.GeneratedSource("Person_ExcelMapper.g.cs");
-        Assert.Contains("SetWorksheetWrapText(ws, WrapText.Wrap)", source, StringComparison.Ordinal);
+        Assert.Contains("SetWorksheetWrapText(ws, ExcelWrapText.Wrap)", source, StringComparison.Ordinal);
         Assert.Contains(
             "SetColumnHorizontalAlignment(ws, 1, ExcelHorizontalAlignment.Center)",
             source,
@@ -36,14 +36,14 @@ public class FormattingGenerationTests
             "SetColumnVerticalAlignment(ws, 1, ExcelVerticalAlignment.Top)",
             source,
             StringComparison.Ordinal);
-        Assert.Contains("SetColumnWrapText(ws, 1, WrapText.None)", source, StringComparison.Ordinal);
+        Assert.Contains("SetColumnWrapText(ws, 1, ExcelWrapText.None)", source, StringComparison.Ordinal);
         Assert.DoesNotContain("SetColumnWrapText(ws, 2", source, StringComparison.Ordinal);
         Assert.Contains("SetColumnHidden(ws, 1, true)", source, StringComparison.Ordinal);
         Assert.Contains("SetColumnHidden(ws, 2, false)", source, StringComparison.Ordinal);
 
         AssertExecutionOrder(
             source,
-            "SetWorksheetWrapText(ws, WrapText.Wrap)",
+            "SetWorksheetWrapText(ws, ExcelWrapText.Wrap)",
             "EnableColumnAutoSize(ws)",
             "ApplyColumnStyles(ws)",
             "ApplyExplicitColumnWidths(ws)",
@@ -64,7 +64,7 @@ public class FormattingGenerationTests
     public void Generates_every_horizontal_alignment(string alignment)
     {
         var result = GeneratorTestHarness.Run($$"""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Person
             {
                 [ExcelColumn(HorizontalAlignment = ExcelHorizontalAlignment.{{alignment}})]
@@ -89,7 +89,7 @@ public class FormattingGenerationTests
     public void Generates_every_vertical_alignment(string alignment)
     {
         var result = GeneratorTestHarness.Run($$"""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Person
             {
                 [ExcelColumn(VerticalAlignment = ExcelVerticalAlignment.{{alignment}})]
@@ -109,7 +109,7 @@ public class FormattingGenerationTests
     public void Does_not_emit_omitted_formatting_properties()
     {
         var result = GeneratorTestHarness.Run("""
-            using ExcelGen.Abstractions;
+            using ExcelGen;
             [ExcelClass] public class Person
             {
                 [ExcelColumn] public string Name { get; set; } = "";

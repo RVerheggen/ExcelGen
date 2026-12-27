@@ -6,7 +6,7 @@ using System.IO.Compression;
 namespace ExcelGen.Runtime.Writing;
 
 /// <summary>
-/// The workbook behind <see cref="ExcelGen.Abstractions.ExcelWorkbook"/>. Remembers the added sheets and
+/// The workbook behind <see cref="ExcelWorkbook"/>. Remembers the added sheets and
 /// writes them one after another when saving, so their size does not affect memory use.
 /// </summary>
 internal sealed class WorkbookPackage

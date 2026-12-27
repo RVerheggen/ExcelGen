@@ -9,16 +9,15 @@ Turn annotated classes into fast, strongly typed Excel exports. ExcelGen is a C#
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 ```csharp
-using ExcelGen.Abstractions;
-using ExcelGen.Runtime;
+using ExcelGen;
 
 [ExcelClass(AutoSizeColumns = true)]
 public class Person
 {
-    [ExcelColumn(ColumnName = "Full name")]
+    [ExcelColumn(Name = "Full name")]
     public string Name { get; set; } = "";
 
-    [ExcelColumn(ColumnName = "Date of birth", Format = "dd-MM-yyyy")]
+    [ExcelColumn(Name = "Date of birth", Format = "dd-MM-yyyy")]
     public DateTime BirthDate { get; set; }
 }
 ```
@@ -52,7 +51,7 @@ You need the .NET 8 SDK or later, or Visual Studio 2022 version 17.3 or later. P
 Each list becomes its own sheet, in the order in which you add them:
 
 ```csharp
-var workbook = WorkbookFactory.Create();
+var workbook = new ExcelWorkbook();
 workbook.AddSheet("People", people);
 workbook.AddSheet("Books", books);
 workbook.SaveAs("library.xlsx");
@@ -64,13 +63,13 @@ workbook.SaveAs("library.xlsx");
 [ExcelClass(AutoSizeColumns = true, FreezeHeader = true, AutoFilter = true, HeaderBackgroundColor = "#DDEBF7")]
 public class Book
 {
-    [ExcelColumn(Order = 1, Width = 40, WrapText = WrapText.Wrap)]
+    [ExcelColumn(Order = 1, Width = 40, WrapText = ExcelWrapText.Wrap)]
     public string Title { get; set; } = "";
 
     [ExcelColumn(Order = 2, Format = "€ #,##0.00", HorizontalAlignment = ExcelHorizontalAlignment.Right)]
     public decimal Price { get; set; }
 
-    [ExcelColumn(Order = 3, ColumnName = "Reading time", Format = "[h]:mm")]
+    [ExcelColumn(Order = 3, Name = "Reading time", Format = "[h]:mm")]
     public TimeSpan ReadingTime { get; set; }
 }
 ```

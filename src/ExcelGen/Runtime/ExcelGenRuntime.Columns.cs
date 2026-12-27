@@ -1,5 +1,4 @@
 using System;
-using ExcelGen.Abstractions;
 using ExcelGen.Runtime.Writing;
 
 namespace ExcelGen.Runtime;
@@ -49,12 +48,12 @@ public static partial class ExcelGenRuntime
     /// <summary>
     /// Set wrap-text behavior for every cell in an Excel column.
     /// </summary>
-    public static void SetColumnWrapText(ExcelWorksheet worksheet, int col, WrapText wrapText) =>
+    public static void SetColumnWrapText(ExcelWorksheet worksheet, int col, ExcelWrapText wrapText) =>
         Unwrap(worksheet).ConfigureColumn(col).Wrap = wrapText switch
         {
-            WrapText.Inherit => null,
-            WrapText.None => false,
-            WrapText.Wrap => true,
+            ExcelWrapText.Inherit => null,
+            ExcelWrapText.None => false,
+            ExcelWrapText.Wrap => true,
             _ => throw new ArgumentOutOfRangeException(nameof(wrapText), wrapText, "Unsupported column wrap-text value")
         };
 

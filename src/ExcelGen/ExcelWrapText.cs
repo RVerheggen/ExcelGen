@@ -1,9 +1,9 @@
-﻿namespace ExcelGen.Abstractions;
+﻿namespace ExcelGen;
 
 /// <summary>
 /// Wrap text behavior for cells.
 /// </summary>
-public enum WrapText
+public enum ExcelWrapText
 {
     /// <summary>
     /// Inherit the worksheet-level wrap-text setting.

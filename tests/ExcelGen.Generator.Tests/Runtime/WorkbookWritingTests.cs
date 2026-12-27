@@ -5,7 +5,7 @@ using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using ClosedXML.Excel;
-using ExcelGen.Abstractions;
+using ExcelGen;
 using ExcelGen.Runtime;
 
 namespace ExcelGen.Generator.Tests;
@@ -471,7 +471,7 @@ public class WorkbookWritingTests
     [Fact]
     public void Rejects_content_excel_cannot_store()
     {
-        Assert.Throws<InvalidOperationException>(() => WorkbookFactory.Create().ToByteArray());
+        Assert.Throws<InvalidOperationException>(() => new ExcelWorkbook().ToByteArray());
 
         AssertRejects<ArgumentException>(worksheet => ExcelGenRuntime.SetCellValue(worksheet, 1, 1, double.NaN));
         AssertRejects<ArgumentException>(worksheet => ExcelGenRuntime.SetCellValue(worksheet, 1, 1, new string('x', 32768)));

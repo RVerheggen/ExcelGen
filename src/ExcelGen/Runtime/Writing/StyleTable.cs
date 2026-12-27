@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using ExcelGen.Abstractions;
 
 namespace ExcelGen.Runtime.Writing;
 

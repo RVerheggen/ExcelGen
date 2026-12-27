@@ -15,16 +15,18 @@ internal static class ExcelDispatcherEmitter
 
     public static string Emit(IReadOnlyList<ExcelTypeName> types, bool supportsNullable, bool seesOtherExtensions)
     {
-        var namespaceDeclaration = NamespaceDeclaration(ParseName("ExcelGen.Runtime"))
-            .AddMembers(CreateMapperClass(types), CreateExtensionsClass(seesOtherExtensions))
+        // Users only see what is in the first namespace.
+        var extensions = NamespaceDeclaration(ParseName("ExcelGen"))
+            .AddMembers(CreateExtensionsClass(seesOtherExtensions))
             .AddMembers(types.Select(type => CreateConvenienceClass(type, supportsNullable ? "?" : string.Empty)).ToArray());
 
         return CompilationUnit()
             .AddUsings(
                 UsingDirective(ParseName("System")),
-                UsingDirective(ParseName("System.Collections.Generic")),
-                UsingDirective(ParseName("ExcelGen.Abstractions")))
-            .AddMembers(namespaceDeclaration)
+                UsingDirective(ParseName("System.Collections.Generic")))
+            .AddMembers(
+                extensions,
+                NamespaceDeclaration(ParseName("ExcelGen.Runtime")).AddMembers(CreateMapperClass(types)))
             .ToGeneratedSource(supportsNullable);
     }
 
@@ -74,7 +76,7 @@ internal static class ExcelDispatcherEmitter
                 GeneratorHelpers.Parameter("sheetName", "string")
                     .WithModifiers(seesOtherExtensions ? TokenList() : TokenList(Token(SyntaxKind.InKeyword))),
                 GeneratorHelpers.Parameter("items", "IEnumerable<T>"))
-            .WithBody(Block(ParseStatement("ExcelMapper<T>.AddSheet(wb, sheetName, items);")));
+            .WithBody(Block(ParseStatement("Runtime.ExcelMapper<T>.AddSheet(wb, sheetName, items);")));
 
     private static ClassDeclarationSyntax CreateConvenienceClass(ExcelTypeName type, string nullable) =>
         GeneratorHelpers.GeneratedClass($"{type.Name}_ExcelConvenience")
@@ -91,7 +93,7 @@ internal static class ExcelDispatcherEmitter
                     .AddModifiers(Token(SyntaxKind.ThisKeyword)),
                 GeneratorHelpers.Parameter("sheetName", "string"),
                 GeneratorHelpers.Parameter("items", $"IEnumerable<{type.FullName}>"))
-            .WithBody(Block(ParseStatement($"{type.Name}_ExcelMapper.AddSheet(wb, sheetName, items);")));
+            .WithBody(Block(ParseStatement($"Runtime.{type.Name}_ExcelMapper.AddSheet(wb, sheetName, items);")));
 
     private static MethodDeclarationSyntax CreateToExcelMethod(ExcelTypeName type, string nullable)
     {
@@ -107,8 +109,8 @@ internal static class ExcelDispatcherEmitter
                     .WithType(ParseTypeName($"string{nullable}"))
                     .WithDefault(EqualsValueClause(LiteralExpression(SyntaxKind.NullLiteralExpression))))
             .WithBody(Block(
-                ParseStatement("var wb = WorkbookFactory.Create();"),
-                ParseStatement($"{type.Name}_ExcelMapper.AddSheet(wb, sheetName ?? \"{defaultSheetName}\", items);"),
+                ParseStatement("var wb = new ExcelWorkbook();"),
+                ParseStatement($"Runtime.{type.Name}_ExcelMapper.AddSheet(wb, sheetName ?? \"{defaultSheetName}\", items);"),
                 ParseStatement("return wb;")));
     }
 }

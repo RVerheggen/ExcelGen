@@ -3,16 +3,15 @@
 Turn annotated classes into fast, strongly typed Excel exports. ExcelGen is a C# source generator, so the export code is written while you compile and nothing is looked up at runtime.
 
 ```csharp
-using ExcelGen.Abstractions;
-using ExcelGen.Runtime;
+using ExcelGen;
 
 [ExcelClass(AutoSizeColumns = true)]
 public class Person
 {
-    [ExcelColumn(ColumnName = "Full name")]
+    [ExcelColumn(Name = "Full name")]
     public string Name { get; set; } = "";
 
-    [ExcelColumn(ColumnName = "Date of birth", Format = "dd-MM-yyyy")]
+    [ExcelColumn(Name = "Date of birth", Format = "dd-MM-yyyy")]
     public DateTime BirthDate { get; set; }
 }
 ```
@@ -32,7 +31,7 @@ people.ToExcel().SaveAs("people.xlsx");
 ## Several sheets
 
 ```csharp
-var workbook = WorkbookFactory.Create();
+var workbook = new ExcelWorkbook();
 workbook.AddSheet("People", people);
 workbook.AddSheet("Books", books);
 workbook.SaveTo(stream);

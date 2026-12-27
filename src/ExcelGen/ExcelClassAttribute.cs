@@ -1,6 +1,6 @@
 ﻿using System;
 
-namespace ExcelGen.Abstractions;
+namespace ExcelGen;
 
 /// <summary>
 /// Specifies default Excel formatting and behavior for a class.
@@ -36,14 +36,14 @@ public sealed class ExcelClassAttribute : Attribute
 
     /// <summary>
     /// Default wrap-text behavior for every cell in the worksheet.
-    /// <see cref="ExcelGen.Abstractions.WrapText.Inherit"/> is not valid at class level.
+    /// <see cref="ExcelWrapText.Inherit"/> is not valid at class level.
     /// </summary>
-    public WrapText WrapText { get; set; } = WrapText.None;
+    public ExcelWrapText WrapText { get; set; } = ExcelWrapText.None;
 
     /// <summary>
-    /// Header background color as hex string. Can use constants from <see cref="ExcelColorConstants"/>.
+    /// Header background color as hex string. Can use constants from <see cref="ExcelColors"/>.
     /// </summary>
-    public string HeaderBackgroundColor { get; set; } = ExcelColorConstants.White;
+    public string HeaderBackgroundColor { get; set; } = ExcelColors.White;
 
     /// <summary>
     /// Allows gaps in column ordering without diagnostics.

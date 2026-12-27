@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Runtime.Versioning;
-using ExcelGen.Abstractions;
+using ExcelGen;
 using ExcelGen.Runtime;
 
 namespace ExcelGen.Generator.Tests;
@@ -50,8 +50,7 @@ public sealed class MemoryTests
         var result = GeneratorTestHarness.Run($$"""
             using System;
             using System.Linq;
-            using ExcelGen.Abstractions;
-            using ExcelGen.Runtime;
+            using ExcelGen;
             namespace Demo;
             [ExcelClass(AutoSizeColumns = {{(autoSize ? "true" : "false")}})] public class Row
             {

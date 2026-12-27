@@ -1,22 +1,22 @@
-﻿using ExcelGen.Abstractions;
+﻿using ExcelGen;
 
 namespace ExcelGen.Samples;
 
 [ExcelClass(
     AutoSizeColumns = true,
     FontSize = 13,
-    HeaderBackgroundColor = ExcelColorConstants.Cyan,
+    HeaderBackgroundColor = ExcelColors.Cyan,
     AllowOrderGaps = true,
-    WrapText = WrapText.Wrap)]
+    WrapText = ExcelWrapText.Wrap)]
 public class Person
 {
     [ExcelColumn(
-        ColumnName = "Full Name",
+        Name = "Full Name",
         Width = 50,
         Order = 1,
         HorizontalAlignment = ExcelHorizontalAlignment.Left,
         VerticalAlignment = ExcelVerticalAlignment.Center,
-        WrapText = WrapText.None)]
+        WrapText = ExcelWrapText.None)]
     public required string Name { get; set; }
 
     [ExcelColumn(Format = "dd-MM-yyyy")]

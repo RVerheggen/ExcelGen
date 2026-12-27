@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
-using ExcelGen.Abstractions;
 using ExcelGen.Runtime.Writing;
 
 namespace ExcelGen.Runtime;
@@ -10,6 +10,7 @@ namespace ExcelGen.Runtime;
 /// Helpers used by generated code. Worksheet and column settings must be made before the first cell is
 /// written, and cells must be written from left to right and top to bottom.
 /// </summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public static partial class ExcelGenRuntime
 {
     /// <summary>
@@ -25,7 +26,7 @@ public static partial class ExcelGenRuntime
         if (items == null) throw new ArgumentNullException(nameof(items));
         if (write == null) throw new ArgumentNullException(nameof(write));
 
-        WorkbookFactory.Unwrap(workbook).AddSheet(new SheetSource<T>(name, items, write));
+        workbook.Package.AddSheet(new SheetSource<T>(name, items, write));
     }
 
     public static void SetHeaderCell(ExcelWorksheet worksheet, int row, int col, string text) =>
@@ -126,7 +127,7 @@ public static partial class ExcelGenRuntime
     {
         if (workbook == null) throw new ArgumentNullException(nameof(workbook));
 
-        WorkbookFactory.Unwrap(workbook).HasCheckboxes = true;
+        workbook.Package.HasCheckboxes = true;
     }
 
     /// <summary>
@@ -184,5 +185,5 @@ public static partial class ExcelGenRuntime
             throw new ArgumentException("Excel cannot store NaN or infinity.", nameof(value));
     }
 
-    private static SheetWriter Unwrap(ExcelWorksheet worksheet) => (SheetWriter)worksheet.InnerWorksheet;
+    private static SheetWriter Unwrap(ExcelWorksheet worksheet) => worksheet.Writer;
 }

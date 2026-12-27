@@ -1,6 +1,6 @@
 ﻿using System;
 
-namespace ExcelGen.Abstractions;
+namespace ExcelGen;
 
 /// <summary>
 /// Specifies Excel formatting and behavior for a class property.
@@ -12,7 +12,7 @@ public sealed class ExcelColumnAttribute : Attribute
     /// The header name of the column. If null, the property name is used.
     /// Explicit values cannot be empty or whitespace.
     /// </summary>
-    public string? ColumnName { get; set; }
+    public string? Name { get; set; }
 
     /// <summary>
     /// Excel number format (e.g. "yyyy-MM-dd", "#,##0.00").
@@ -54,7 +54,7 @@ public sealed class ExcelColumnAttribute : Attribute
     /// Wrap-text behavior for every cell in the generated Excel column.
     /// Defaults to inheriting the worksheet-level setting.
     /// </summary>
-    public WrapText WrapText { get; set; } = WrapText.Inherit;
+    public ExcelWrapText WrapText { get; set; } = ExcelWrapText.Inherit;
 
     /// <summary>
     /// Whether the web or email address of a <see cref="Uri"/> can be clicked. Has no effect on other types.
@@ -64,7 +64,7 @@ public sealed class ExcelColumnAttribute : Attribute
     /// <summary>
     /// How <c>bool</c> values are shown: as TRUE and FALSE, as 1 and 0, or as checkboxes.
     /// </summary>
-    public BooleanStyle BooleanStyle { get; set; } = BooleanStyle.TrueFalse;
+    public ExcelBooleanStyle BooleanStyle { get; set; } = ExcelBooleanStyle.TrueFalse;
 
     /// <summary>
     /// Text for <c>true</c>, used together with <see cref="FalseText"/>. An empty text gives an empty cell.

@@ -1,5 +1,5 @@
 using System.IO.Compression;
-using ExcelGen.Abstractions;
+using ExcelGen;
 using ExcelGen.Runtime;
 
 namespace ExcelGen.Generator.Tests;
@@ -14,7 +14,7 @@ public sealed class SavingTests : IDisposable
     public void Items_are_read_each_time_the_workbook_is_saved()
     {
         var items = new List<string> { "first" };
-        var workbook = WorkbookFactory.Create();
+        var workbook = new ExcelWorkbook();
         AddSheet(workbook, "Data", items);
 
         items.Add("second");
@@ -29,7 +29,7 @@ public sealed class SavingTests : IDisposable
     [Fact]
     public void Several_lists_become_sheets_in_the_order_they_were_added()
     {
-        var workbook = WorkbookFactory.Create();
+        var workbook = new ExcelWorkbook();
         AddSheet(workbook, "People", ["Alice", "Bob"], autoSize: true);
         AddSheet(workbook, "Books", ["Dune"]);
 
@@ -45,7 +45,7 @@ public sealed class SavingTests : IDisposable
     public void Queries_are_read_only_once(bool autoSize)
     {
         var reads = 0;
-        var workbook = WorkbookFactory.Create();
+        var workbook = new ExcelWorkbook();
         AddSheet(workbook, "Data", Query(), autoSize);
 
         Assert.Equal(0, reads);
@@ -63,9 +63,9 @@ public sealed class SavingTests : IDisposable
     public void Auto_size_gives_lists_and_queries_the_same_result()
     {
         var items = Enumerable.Range(0, 5000).Select(static index => new string('x', index % 50)).ToList();
-        var list = WorkbookFactory.Create();
+        var list = new ExcelWorkbook();
         AddSheet(list, "Data", items, autoSize: true);
-        var query = WorkbookFactory.Create();
+        var query = new ExcelWorkbook();
         AddSheet(query, "Data", items.Where(static _ => true), autoSize: true);
 
         Assert.Equal(ReadSheet(query), ReadSheet(list));
@@ -75,7 +75,7 @@ public sealed class SavingTests : IDisposable
     [Fact]
     public void Optimal_compression_makes_files_smaller_with_the_same_content()
     {
-        var workbook = WorkbookFactory.Create();
+        var workbook = new ExcelWorkbook();
         AddSheet(workbook, "Data", Enumerable.Range(0, 5000).Select(static index => $"Item {index}").ToList());
 
         var fast = workbook.ToByteArray();
@@ -89,7 +89,7 @@ public sealed class SavingTests : IDisposable
     {
         var path = Path.Combine(_folder, "export.xlsx");
         File.WriteAllText(path, new string('x', 100_000));
-        var workbook = WorkbookFactory.Create();
+        var workbook = new ExcelWorkbook();
         AddSheet(workbook, "Data", ["new"]);
 
         workbook.SaveAs(path);
@@ -103,7 +103,7 @@ public sealed class SavingTests : IDisposable
     {
         var path = Path.Combine(_folder, "export.xlsx");
         File.WriteAllText(path, "old");
-        var workbook = WorkbookFactory.Create();
+        var workbook = new ExcelWorkbook();
         AddSheet(workbook, "Data", FailingQuery());
 
         Assert.Throws<TimeoutException>(() => workbook.SaveAs(path));
@@ -121,7 +121,7 @@ public sealed class SavingTests : IDisposable
     [Fact]
     public void Rejects_missing_items_immediately()
     {
-        Assert.Throws<ArgumentNullException>(() => AddSheet(WorkbookFactory.Create(), "Data", null!));
+        Assert.Throws<ArgumentNullException>(() => AddSheet(new ExcelWorkbook(), "Data", null!));
     }
 
     private static void AddSheet(ExcelWorkbook workbook, string name, IEnumerable<string> items, bool autoSize = false) =>
@@ -148,7 +148,7 @@ public sealed class SavingTests : IDisposable
     public void Saving_repeatedly_leaves_only_the_file_itself()
     {
         var path = Path.Combine(_folder, "repeated.xlsx");
-        var workbook = WorkbookFactory.Create();
+        var workbook = new ExcelWorkbook();
         AddSheet(workbook, "Data", ["x"]);
 
         workbook.SaveAs(path);
@@ -160,7 +160,7 @@ public sealed class SavingTests : IDisposable
     [Fact]
     public async Task Saving_asynchronously_never_writes_synchronously()
     {
-        var workbook = WorkbookFactory.Create();
+        var workbook = new ExcelWorkbook();
         // Random text hardly compresses, so the file needs several buffers.
         var random = new Random(1);
         AddSheet(workbook, "Data", Enumerable.Range(0, 20_000).Select(_ => random.NextInt64().ToString("X")).ToList());

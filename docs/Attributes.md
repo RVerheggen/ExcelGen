@@ -43,7 +43,7 @@ public string Name { get; set; }
 
 Property | Status | Description
 ---------|--------|------------
-ColumnName | Supported | Non-empty header text; defaults to the property name when omitted
+Name | Supported | Non-empty header text; defaults to the property name when omitted
 Format | Supported | Excel number/date format; empty explicit values produce a warning
 Width | Supported | Positive fixed width applied after automatic sizing
 Order | Supported | Positive, one-based explicit column position; omit it for implicit ordering
@@ -99,13 +99,13 @@ public enum OrderStatus
 Excel shows `bool` values as TRUE and FALSE, in the language of the reader. You can choose something else for each column:
 
 ```csharp
-[ExcelColumn(BooleanStyle = BooleanStyle.Number)]     // 1 or 0
+[ExcelColumn(BooleanStyle = ExcelBooleanStyle.Number)]        // 1 or 0
 public bool IsPaid { get; set; }
 
-[ExcelColumn(BooleanStyle = BooleanStyle.Checkbox)]   // a checkbox that can be clicked
+[ExcelColumn(BooleanStyle = ExcelBooleanStyle.Checkbox)]      // a checkbox that can be clicked
 public bool IsPacked { get; set; }
 
-[ExcelColumn(TrueText = "Yes", FalseText = "No")]     // your own texts
+[ExcelColumn(TrueText = "Yes", FalseText = "No")]             // your own texts
 public bool IsShipped { get; set; }
 ```
 
@@ -141,7 +141,7 @@ Columns declared on base classes are included, also when the base class lives in
 
 ### Formatting scope and precedence
 
-Class-level `WrapText` is the worksheet default and applies to headers, data, and cells added later. Column-level wrapping and alignment apply to the entire generated column, including its header and future cells. Number formats apply to the whole column except its header. `WrapText.Inherit` leaves the worksheet setting unchanged, while an explicit `WrapText.None` or `WrapText.Wrap` overrides it for that column.
+Class-level `WrapText` is the worksheet default and applies to headers, data, and cells added later. Column-level wrapping and alignment apply to the entire generated column, including its header and future cells. Number formats apply to the whole column except its header. `ExcelWrapText.Inherit` leaves the worksheet setting unchanged, while an explicit `ExcelWrapText.None` or `ExcelWrapText.Wrap` overrides it for that column.
 
 An explicit `Width` always wins over `AutoSizeColumns`, and hidden columns keep their width for when they are shown again.
 
@@ -164,6 +164,6 @@ Widths are estimated from built-in character widths, because the exact rendering
 - Without a sheet name, `ToExcel()` uses the class name, shortened to the 31 characters that Excel allows.
 - Assigning zero or a negative `Order` explicitly is invalid. To use implicit ordering, omit `Order` instead of assigning `0` or `-1`.
 - Explicit `Width` and `FontSize` values must be greater than zero. The largest `FontSize` is 409.
-- `WrapText.Inherit` is valid only on `ExcelColumnAttribute`; using it on `ExcelClassAttribute` is invalid.
+- `ExcelWrapText.Inherit` is valid only on `ExcelColumnAttribute`; using it on `ExcelClassAttribute` is invalid.
 - Invalid casted wrap-text, alignment or `BooleanStyle` enum values produce `EXCELGEN016`.
 - Generic, nested, static, and non-public `[ExcelClass]` types are not supported.
