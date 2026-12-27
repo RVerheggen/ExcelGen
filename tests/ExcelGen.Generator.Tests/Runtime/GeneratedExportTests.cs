@@ -193,11 +193,12 @@ public sealed class GeneratedExportTests
             [ExcelStyleWhen(nameof(Row.IsNew), Bold = true)]
             public class Row
             {
-                [ExcelColumn, ExcelStyleWhen(nameof(IsLate), TextColor = "#C00000", Bold = true)] public DateTime? Due { get; set; }
+                [ExcelColumn, ExcelStyleWhen(nameof(IsLate), TextColor = "#C00000", Bold = true), ExcelStyleWhen(nameof(IsPaid), BackgroundColor = "#E2EFDA")] public DateTime? Due { get; set; }
                 [ExcelColumn(BackgroundColor = "#FFF2CC", Format = "0.0")] public int? Amount { get; set; }
                 [ExcelColumn] public Uri? Site { get; set; }
                 [ExcelColumn] public string? Text { get; set; }
                 public bool IsLate { get; set; }
+                public bool IsPaid { get; set; }
                 public bool IsCancelled { get; set; }
                 public bool IsNew { get; set; }
             }
@@ -208,7 +209,10 @@ public sealed class GeneratedExportTests
                 new Row { Due = new DateTime(2026, 1, 2), Amount = 2, Site = new Uri("https://example.com"), Text = "b", IsLate = true, IsCancelled = true, IsNew = true },
                 new Row { IsCancelled = true },
                 new Row { Due = new DateTime(2026, 1, 2), Amount = 4, Text = "d", IsNew = true },
-                new Row { Due = new DateTime(2026, 1, 2), Amount = 5, Text = "e" }
+                new Row { Due = new DateTime(2026, 1, 2), Amount = 5, Text = "e" },
+                new Row { Due = new DateTime(2026, 1, 2), Amount = 6, Text = "f", IsPaid = true, IsNew = true },
+                new Row { Due = new DateTime(2026, 1, 2), Amount = 7, Text = "g", IsPaid = true, IsCancelled = true },
+                new Row { Due = new DateTime(2026, 1, 2), Amount = 8, Text = "h", IsPaid = true, IsLate = true }
             }{{query}}.ToExcel()
             """);
 
@@ -217,13 +221,19 @@ public sealed class GeneratedExportTests
         Assert.Equal(["FF000000", "FF000000", "FF0563C1", "FF000000"], Cells(2, TextColor));
         Assert.Equal([None, "FFFFF2CC", None, None], Cells(2, Fill));
         Assert.Equal(["FFC00000", "FF808080", "FF808080", "FF808080"], Cells(3, TextColor));
-        Assert.Equal([None, "FFEEEEEE", "FFEEEEEE", "FFEEEEEE"], Cells(3, Fill));
+        Assert.Equal(["FFEEEEEE", "FFEEEEEE", "FFEEEEEE", "FFEEEEEE"], Cells(3, Fill));
         Assert.Equal([true, false, false, false], Cells(3, IsBold));
         Assert.Equal(["FFEEEEEE", "FFEEEEEE", "FFEEEEEE", "FFEEEEEE"], Cells(4, Fill));
         Assert.Equal([None, "FFFFF2CC", None, None], Cells(5, Fill));
         Assert.Equal([true, true, true, true], Cells(5, IsBold));
         Assert.Equal(Cells(2, Fill), Cells(6, Fill));
         Assert.Equal([false, false, false, false], Cells(6, IsBold));
+        Assert.Equal(["FFE2EFDA", "FFFFF2CC", None, None], Cells(7, Fill));
+        Assert.Equal([true, true, true, true], Cells(7, IsBold));
+        Assert.Equal(["FFE2EFDA", "FFEEEEEE", "FFEEEEEE", "FFEEEEEE"], Cells(8, Fill));
+        Assert.Equal("FF808080", TextColor(sheet.Cell(8, 1)));
+        Assert.Equal([None, "FFFFF2CC", None, None], Cells(9, Fill));
+        Assert.Equal("FFC00000", TextColor(sheet.Cell(9, 1)));
 
         Assert.All(Enumerable.Range(2, 5), row => Assert.Equal("Arial", sheet.Cell(row, 4).Style.Font.FontName));
         Assert.Equal("0.0", sheet.Cell(3, 2).Style.NumberFormat.Format);

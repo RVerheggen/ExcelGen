@@ -4,7 +4,7 @@ namespace ExcelGen;
 
 /// <summary>
 /// Changes the style of a cell, or of a whole row when used on a class, for items where a <c>bool</c> property is true.
-/// The first style that applies is used, and those of a column go before those of the class.
+/// The first style of the column and the first style of the class that apply are combined. The column goes first.
 /// </summary>
 /// <param name="condition">The name of a public <c>bool</c> property of the class. It does not need to be a column.</param>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Property, AllowMultiple = true)]

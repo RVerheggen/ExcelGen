@@ -162,13 +162,18 @@ internal static class ExcelMapperEmitter
     {
         var statements = new List<StatementSyntax>();
         if (model.RowStyles.Count > 0)
-            statements.Add(ParseStatement($"int rowStyle = {GetStyleNumber(model.RowStyles, firstNumber: 1, "0")};"));
+            statements.Add(ParseStatement($"int rowStyle = {GetStyleNumber(model.RowStyles, step: 1)};"));
 
         foreach (var column in model.Columns)
         {
             if (model.RowStyles.Count + column.Styles.Count > 0)
             {
-                var style = GetStyleNumber(column.Styles, model.RowStyles.Count + 1, model.RowStyles.Count > 0 ? "rowStyle" : "0");
+                var style = (column.Styles.Count, model.RowStyles.Count) switch
+                {
+                    (0, _) => "rowStyle",
+                    (_, 0) => GetStyleNumber(column.Styles, step: 1),
+                    _ => $"({GetStyleNumber(column.Styles, model.RowStyles.Count + 1)}) + rowStyle"
+                };
                 statements.Add(ParseStatement($"ExcelGenRuntime.UseColumnStyle(ws, {column.ExcelIndex}, {style});"));
             }
 
@@ -206,10 +211,24 @@ internal static class ExcelMapperEmitter
             GeneratorHelpers.Parameter("item", model.Type.FullName));
     }
 
-    // The styles of the row come first in every column, followed by the column's own.
-    private static string GetStyleNumber(IReadOnlyList<ExcelConditionalStyle> styles, int firstNumber, string otherwise) =>
+    private static string GetStyleNumber(IReadOnlyList<ExcelConditionalStyle> styles, int step) =>
         string.Concat(styles.Select((style, index) =>
-            $"item.{GeneratorHelpers.EscapeKeyword(style.Condition)} ? {firstNumber + index} : ")) + otherwise;
+            $"item.{GeneratorHelpers.EscapeKeyword(style.Condition)} ? {(index + 1) * step} : ")) + "0";
+
+    // Every combination of a column style and a row style gets a number: that of the column style times the number
+    // of row styles plus one, plus that of the row style. Zero is the normal style and does not need to be added.
+    private static IEnumerable<ExcelConditionalStyle> GetStyleCombinations(ExcelModel model, ExcelColumnModel column)
+    {
+        var none = new ExcelConditionalStyle(string.Empty, TextColor: null, BackgroundColor: null, IsBold: false);
+        return from columnStyle in column.Styles.Prepend(none)
+               from rowStyle in model.RowStyles.Prepend(none)
+               where columnStyle != none || rowStyle != none
+               select new ExcelConditionalStyle(
+                   string.Empty,
+                   columnStyle.TextColor ?? rowStyle.TextColor,
+                   columnStyle.BackgroundColor ?? rowStyle.BackgroundColor,
+                   columnStyle.IsBold || rowStyle.IsBold);
+    }
 
     private static bool HasBackground(ExcelConditionalStyle style) => style.BackgroundColor != null;
 
@@ -295,7 +314,7 @@ internal static class ExcelMapperEmitter
                     $"ExcelGenRuntime.SetColumnBackgroundColor(ws, {column.ExcelIndex}, {color.R}, {color.G}, {color.B});"));
             }
 
-            foreach (var style in model.RowStyles.Concat(column.Styles))
+            foreach (var style in GetStyleCombinations(model, column))
             {
                 statements.Add(ParseStatement(
                     $"ExcelGenRuntime.AddColumnStyle(ws, {column.ExcelIndex}, {GetArgbLiteral(style.TextColor)}, " +

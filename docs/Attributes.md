@@ -158,8 +158,9 @@ public class Order
 ```
 
 - The condition is a public `bool` property of the class or its base classes. It does not need to be a column.
-- You can set `TextColor`, `BackgroundColor` and `Bold`. What you leave out keeps the normal style of the column.
-- Only the first style that applies is used. Those of a column go before those of the class.
+- You can set `TextColor`, `BackgroundColor` and `Bold`. What you leave out keeps the normal look of the column.
+- When several styles of a column apply, only the first one is used. The same goes for those of the class.
+- When a style of the column and one of the class both apply, they are combined. If both set the same color, the column goes first.
 - The style is decided during the export. It does not change when someone edits the file in Excel.
 
 For negative numbers, a number format is often enough: `[ExcelColumn(Format = "0.00;[Red]-0.00")]`.
