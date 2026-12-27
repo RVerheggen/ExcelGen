@@ -22,4 +22,5 @@ internal sealed record ExcelColumnModel(
     bool IsNullable,
     bool? IsLink,
     ExcelBooleanModel? Boolean,
-    ExcelDateType DateType);
+    ExcelDateType DateType,
+    ExcelTotal Total);

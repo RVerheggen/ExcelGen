@@ -17,6 +17,7 @@ internal sealed class CellStart
         // Style 0 is the default and can be left out.
         var cell = style == 0 ? "<c" : "<c s=\"" + style.ToString(CultureInfo.InvariantCulture) + "\"";
         Number = Encoding.ASCII.GetBytes(cell + "><v>");
+        Formula = Encoding.ASCII.GetBytes(cell + "><f>");
         // The shortest notation for a text. Shared strings would need a table of all texts in memory.
         Text = Encoding.ASCII.GetBytes(cell + " t=\"str\"><v>");
         Link = Encoding.ASCII.GetBytes(cell + " t=\"str\"><f>HYPERLINK(\"");
@@ -27,6 +28,7 @@ internal sealed class CellStart
     }
 
     public byte[] Number { get; }
+    public byte[] Formula { get; }
     public byte[] Text { get; }
 
     /// <summary>

@@ -18,6 +18,7 @@ internal sealed class SheetColumn
     public const string DateTimeSample = "00-00-0000 00:00";
     public const string TimeOfDaySample = "00:00:00";
     public const string ElapsedTimeSample = "000:00:00";
+    public const string LongElapsedTimeSample = "000000:00:00";
 
     // The column itself followed by its other styles, or null when it has only one. All of them share this list.
     private List<SheetColumn>? _variants;
@@ -41,6 +42,9 @@ internal sealed class SheetColumn
 
     /// <summary>Set when the column holds dates or times: the text to make room for when they have no format.</summary>
     public string? DateSample { get; set; }
+
+    /// <summary>Set when the totals row shows a result for this column. Shared by all styles of the column.</summary>
+    public ColumnTotal? Total { get; set; }
 
     public FontStyle Font { get; private set; }
 
@@ -123,6 +127,7 @@ internal sealed class SheetColumn
         Vertical = column.Vertical;
         Wrap = column.Wrap;
         Width = column.Width;
+        Total = column.Total;
         TextColor ??= column.TextColor;
         Fill ??= column.Fill;
     }
@@ -143,8 +148,33 @@ internal sealed class SheetColumn
     public CellStart GetCheckbox(CellStyle sheetStyle, StyleTable styles) =>
         _checkbox ??= CellStart.Get(styles.GetIndex(GetStyle(sheetStyle) with { IsCheckbox = true }));
 
-    public void MeasureText(string text, bool isHeader) =>
-        AddWidth((isHeader ? HeaderFont : DataFont).Measure(text));
+    /// <summary>Returns the style of a total, or of other cells in the totals row, which do not use the number format.</summary>
+    public CellStart GetTotal(CellStyle sheetStyle, StyleTable styles, bool usesFormat)
+    {
+        var style = GetStyle(sheetStyle);
+        return CellStart.Get(styles.GetIndex(style with
+        {
+            Font = style.Font with { Bold = true, Color = null },
+            Fill = null,
+            Format = usesFormat ? Format : null,
+            BuiltInFormat = usesFormat && Format == null ? GetBuiltInFormat(Total?.DateSample) : 0
+        }));
+    }
+
+    public static string GetElapsedTimeSample(double days) =>
+        Math.Abs(days) * 24 < 1000 ? ElapsedTimeSample : LongElapsedTimeSample;
+
+    public void MeasureText(string text, bool isBold) =>
+        AddWidth((isBold ? HeaderFont : DataFont).Measure(text));
+
+    public void MeasureTotal(double value, Utf8Writer writer, int length, bool usesFormat)
+    {
+        var format = usesFormat ? Format : null;
+        if (format == null && Total?.DateSample is { } sample)
+            MeasureText(sample.Length == ElapsedTimeSample.Length ? GetElapsedTimeSample(value) : sample, isBold: true);
+        else
+            AddWidth(new NumberFormatMeasurer(format, HeaderFont).Measure(value, writer, length));
+    }
 
     // Centered text needs the same space on its other side to stay clear of the button.
     public void MeasureHeaderWithButton(string text, double buttonPixels) =>
@@ -163,7 +193,10 @@ internal sealed class SheetColumn
         if (DateSample == null || Width != null)
             return;
 
-        var pixels = Format == null ? DataFont.Measure(DateSample) : Measurer.DateWidth;
+        var isTotal = Total is { Kind: not ExcelTotal.Count };
+        var font = isTotal || _variants?.Exists(static variant => variant.IsBold) == true ? HeaderFont : DataFont;
+        var sample = isTotal && DateSample is ElapsedTimeSample ? LongElapsedTimeSample : DateSample;
+        var pixels = Format == null ? font.Measure(sample) : new NumberFormatMeasurer(Format, font).DateWidth;
         if (pixels > normalPixels)
             AddWidth(pixels);
     }
@@ -186,6 +219,15 @@ internal sealed class SheetColumn
 
     private CellStart GetDefaultFormat(CellStyle style, int builtInFormat, StyleTable styles) =>
         Format == null ? CellStart.Get(styles.GetIndex(style with { BuiltInFormat = builtInFormat })) : Data;
+
+    private static int GetBuiltInFormat(string? dateSample) => dateSample switch
+    {
+        null => 0,
+        DateOnlySample => ShortDateFormat,
+        DateTimeSample => ShortDateTimeFormat,
+        TimeOfDaySample => TimeOfDayFormat,
+        _ => ElapsedTimeFormat
+    };
 
     public static string GetName(int index)
     {

@@ -67,6 +67,7 @@ internal sealed class SheetWriter
     private bool _isCompleted;
     private int _row;
     private int _lastColumn;
+    private int _totalsRow;
 
     public SheetWriter(
         string name,
@@ -183,14 +184,16 @@ internal sealed class SheetWriter
         }
 
         var target = BeginCell(row, column);
-        WriteText(target, text, isHeader: true);
+        WriteText(target, target.Header, text, isBold: true);
         if (_lastFilterColumn > 0 && ShouldMeasure(target))
             target.MeasureHeaderWithButton(text, FilterButtonPixels);
     }
 
     public void WriteText(int row, int column, string text)
     {
-        WriteText(BeginCell(row, column), text, isHeader: false);
+        var target = BeginCell(row, column);
+        target.Total?.Add();
+        WriteText(target, target.Data, text, isBold: false);
     }
 
     public void WriteLink(int row, int column, Uri value)
@@ -205,6 +208,7 @@ internal sealed class SheetWriter
         }
 
         var target = BeginCell(row, column);
+        target.Total?.Add();
         _writer.Write(target.GetLink(_sheetStyle, _styles).Link);
         XmlText.Write(_writer, address);
         if (!ReferenceEquals(address, text))
@@ -217,7 +221,7 @@ internal sealed class SheetWriter
         XmlText.Write(_writer, text);
         _writer.Write(ValueEnd);
         if (ShouldMeasure(target))
-            target.MeasureText(text, isHeader: false);
+            target.MeasureText(text, isBold: false);
     }
 
     public void WriteNumber(int row, int column, long value)
@@ -291,8 +295,7 @@ internal sealed class SheetWriter
     {
         var target = BeginCell(row, column);
         _writer.Write(target.Time.Number);
-        var sample = Math.Abs(value.TotalHours) < 1000 ? SheetColumn.ElapsedTimeSample : "000000:00:00";
-        EndDate(target, value.TotalDays, _writer.Write(value.TotalDays), sample);
+        EndDate(target, value.TotalDays, _writer.Write(value.TotalDays), SheetColumn.GetElapsedTimeSample(value.TotalDays));
     }
 
     public void WriteTimeOfDay(int row, int column, TimeSpan value)
@@ -309,6 +312,52 @@ internal sealed class SheetWriter
     {
         if (_lastFilledColumn > 0 && (row != _row || _lastColumn < _lastFilledColumn))
             _writer.Write(BeginCell(row, _lastFilledColumn).Data.Empty);
+    }
+
+    /// <summary>
+    /// Writes the totals of all rows between the header and this row. Without such rows, it writes nothing.
+    /// </summary>
+    public void WriteTotals(int row, int labelColumn, string label)
+    {
+        if (row <= 2)
+            return;
+
+        _totalsRow = row;
+        var lastColumn = Array.FindLastIndex(_columns, static column => column?.Total != null);
+        for (var index = 1; index <= Math.Max(lastColumn, labelColumn); index++)
+        {
+            if (_columns[index] == null)
+                continue;
+
+            // The last row may have used another style.
+            var column = _columns[index] = _columns[index]!.GetVariant(0);
+            BeginCell(row, index);
+            if (column.Total is { Result: { } result } total)
+                WriteTotal(column, total, result, index);
+            else if (index == labelColumn)
+                WriteText(column, column.GetTotal(_sheetStyle, _styles, usesFormat: false), label, isBold: true);
+            else
+                _writer.Write(CellStart.Get(column.Style).Empty);
+        }
+    }
+
+    private void WriteTotal(SheetColumn column, ColumnTotal total, double result, int index)
+    {
+        var usesFormat = total.Kind != ExcelTotal.Count;
+        var name = SheetColumn.GetName(index);
+        _writer.Write(column.GetTotal(_sheetStyle, _styles, usesFormat).Formula);
+        _writer.Write("SUBTOTAL(");
+        _writer.Write(total.Function);
+        _writer.Write(",");
+        _writer.Write(name);
+        _writer.Write("2:");
+        _writer.Write(name);
+        _writer.Write(_totalsRow - 1);
+        _writer.Write(")</f><v>");
+        var length = _writer.Write(result);
+        if (ShouldMeasure(column))
+            column.MeasureTotal(result, _writer, length, usesFormat);
+        _writer.Write(ValueEnd);
     }
 
     /// <summary>
@@ -405,7 +454,8 @@ internal sealed class SheetWriter
         _writer.Write(SheetColumn.GetName(_firstFilterColumn));
         _writer.Write("1:");
         _writer.Write(SheetColumn.GetName(_lastFilterColumn));
-        _writer.Write(_row);
+        // The totals stay in place when someone filters or sorts the rows.
+        _writer.Write(_totalsRow > 0 ? _totalsRow - 1 : _row);
         _writer.Write("\"/>");
     }
 
@@ -531,6 +581,7 @@ internal sealed class SheetWriter
 
     private void EndNumber(SheetColumn target, double value, int length)
     {
+        target.Total?.Add(value);
         if (ShouldMeasure(target))
             target.MeasureNumber(value, _writer, length);
         _writer.Write(ValueEnd);
@@ -538,6 +589,7 @@ internal sealed class SheetWriter
 
     private void EndDate(SheetColumn target, double serial, int length, string defaultSample)
     {
+        target.Total?.AddDate(serial, defaultSample);
         if (ShouldMeasure(target))
             target.MeasureDate(serial, _writer, length, defaultSample);
         _writer.Write(ValueEnd);
@@ -546,17 +598,17 @@ internal sealed class SheetWriter
     // Also makes room for the text of checkboxes, because older versions of Excel show that instead.
     private void WriteBoolean(SheetColumn target, CellStart start, bool value)
     {
+        target.Total?.Add();
         _writer.Write(value ? start.True : start.False);
         if (ShouldMeasure(target))
-            target.MeasureText(LongestBoolean, isHeader: false);
+            target.MeasureText(LongestBoolean, isBold: false);
     }
 
-    private void WriteText(SheetColumn target, string text, bool isHeader)
+    private void WriteText(SheetColumn target, CellStart start, string text, bool isBold)
     {
         if (text.Length > MaximumTextLength)
             throw new ArgumentException("Excel cells can hold at most 32,767 characters.", nameof(text));
 
-        var start = isHeader ? target.Header : target.Data;
         if (text.Length > 0 && (text[0] <= ' ' || text[text.Length - 1] <= ' '))
         {
             _writer.Write(start.SpacedText);
@@ -571,7 +623,7 @@ internal sealed class SheetWriter
         }
 
         if (ShouldMeasure(target))
-            target.MeasureText(text, isHeader);
+            target.MeasureText(text, isBold);
     }
 
     private bool ShouldMeasure(SheetColumn column) => _isMeasuring && column.Width == null;

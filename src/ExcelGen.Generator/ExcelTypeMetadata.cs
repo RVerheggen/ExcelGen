@@ -59,6 +59,10 @@ internal static class ExcelTypeMetadata
                IsUri(type);
     }
 
+    public static bool IsNumber(ITypeSymbol type) =>
+        GetDateType(type) == ExcelDateType.None &&
+        IsSupportedFormatType(TryGetNullableUnderlyingType(type, out var underlyingType) ? underlyingType! : type);
+
     public static bool IsBoolean(ITypeSymbol type) =>
         (TryGetNullableUnderlyingType(type, out var underlyingType) ? underlyingType! : type).SpecialType ==
         SpecialType.System_Boolean;
@@ -165,6 +169,9 @@ internal static class ExcelTypeMetadata
 
     public static int? GetColumnEnumArgument(IPropertySymbol property, string name) =>
         ParseEnumValue(GetColumnArgument(property, name));
+
+    public static ExcelTotal GetColumnTotal(IPropertySymbol property) =>
+        (ExcelTotal)(GetColumnEnumArgument(property, "Total") ?? 0);
 
     public static string? GetColumnArgument(IPropertySymbol property, string name)
     {

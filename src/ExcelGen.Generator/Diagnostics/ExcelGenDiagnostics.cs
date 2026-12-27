@@ -160,4 +160,12 @@ internal static class ExcelGenDiagnostics
             Category,
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor InvalidTotal =
+        new("EXCELGEN020",
+            "Invalid total",
+            "Property '{0}' on type '{1}' cannot have total '{2}': {3}",
+            Category,
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
 }

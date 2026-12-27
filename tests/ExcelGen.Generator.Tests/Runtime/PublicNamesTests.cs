@@ -21,6 +21,7 @@ public class PublicNamesTests
                 "ExcelColumnAttribute",
                 "ExcelHorizontalAlignment",
                 "ExcelStyleWhenAttribute",
+                "ExcelTotal",
                 "ExcelVerticalAlignment",
                 "ExcelWorkbook",
                 "ExcelWrapText"

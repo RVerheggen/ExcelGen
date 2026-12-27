@@ -51,6 +51,7 @@ internal static class ExcelGenValidator
         isValid &= ValidateColumnFormatting(type, properties, diagnostics);
         isValid &= ValidateNumberFormats(type, properties, diagnostics);
         isValid &= ValidateBooleanSettings(type, properties, diagnostics);
+        isValid &= ValidateTotals(type, properties, diagnostics);
         ValidateOrderGaps(type, properties, diagnostics);
         return isValid;
     }
@@ -485,6 +486,54 @@ internal static class ExcelGenValidator
         return hasTrueText == hasFalseText
             ? null
             : "TrueText and FalseText must both be set; use an empty text for an empty cell";
+    }
+
+    private static bool ValidateTotals(
+        INamedTypeSymbol type,
+        IEnumerable<IPropertySymbol> properties,
+        ICollection<DiagnosticInfo> diagnostics)
+    {
+        var isValid = true;
+        foreach (var property in properties)
+        {
+            var total = ExcelTypeMetadata.GetColumnTotal(property);
+            if (GetTotalProblem(property, total) is not { } problem)
+                continue;
+
+            diagnostics.Add(DiagnosticInfo.Create(
+                ExcelGenDiagnostics.InvalidTotal,
+                GetLocation(type, property),
+                property.Name,
+                type.Name,
+                total.ToString(),
+                problem));
+            isValid = false;
+        }
+
+        return isValid;
+    }
+
+    private static string? GetTotalProblem(IPropertySymbol property, ExcelTotal total)
+    {
+        if (total is ExcelTotal.None or ExcelTotal.Count)
+            return null;
+        if (total is < ExcelTotal.None or > ExcelTotal.Max)
+            return "this value does not exist";
+
+        var dateType = ExcelTypeMetadata.GetDateType(property.Type);
+        if (dateType == ExcelDateType.TimeSpan ||
+            ExcelTypeMetadata.IsNumber(property.Type) ||
+            ExcelBooleanModel.Create(property) is { Style: ExcelBooleanStyle.Number })
+        {
+            return null;
+        }
+
+        if (total is ExcelTotal.Min or ExcelTotal.Max)
+            return dateType == ExcelDateType.None ? "it only works on numbers, dates and times" : null;
+
+        return ExcelTypeMetadata.IsBoolean(property.Type)
+            ? "a bool also needs BooleanStyle = ExcelBooleanStyle.Number"
+            : "it only works on numbers and TimeSpan";
     }
 
     private static void ValidateOrderGaps(
