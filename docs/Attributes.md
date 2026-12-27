@@ -32,6 +32,36 @@ WrapText | Supported | Set to `true` to continue long text on the next line, in 
 
 ---
 
+## ExcelDefaultsAttribute
+
+Sets defaults for all exports in a project, so you do not have to repeat them on every class. Available from version 1.1. Put it in any file of the project, above the namespace:
+
+```csharp
+using ExcelGen;
+
+[assembly: ExcelDefaults(
+    FontName = "Arial",
+    AutoSizeColumns = true,
+    HeaderBackgroundColor = "#1F4E79",
+    HeaderTextColor = ExcelColors.White)]
+```
+
+It has the same settings as `[ExcelClass]`. What a class sets itself goes first:
+
+```csharp
+[ExcelClass(AutoSizeColumns = false, HeaderBackgroundColor = null)]
+public class LogLine
+{
+}
+```
+
+This class still uses Arial and white header text, but has no automatic sizing and no header background.
+
+- The defaults apply to classes in the same project. Classes from another project follow the defaults of that project. To share them, include the same file in each project.
+- They are used while compiling, so they cannot be changed while the program runs.
+
+---
+
 ## ExcelColumnAttribute
 
 Applied to a property to include it as an Excel column.

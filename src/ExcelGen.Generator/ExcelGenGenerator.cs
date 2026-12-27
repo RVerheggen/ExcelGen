@@ -92,6 +92,12 @@ public sealed class ExcelGenGenerator : IIncrementalGenerator
             candidates.SelectMany(static (candidate, _) => candidate.Diagnostics),
             static (output, diagnostic) => output.ReportDiagnostic(diagnostic.ToDiagnostic()));
 
+        context.RegisterSourceOutput(
+            context.CompilationProvider
+                .Select(static (compilation, _) => ExcelGenValidator.ValidateDefaults(compilation.Assembly))
+                .SelectMany(static (diagnostics, _) => diagnostics),
+            static (output, diagnostic) => output.ReportDiagnostic(diagnostic.ToDiagnostic()));
+
         var duplicates = candidates
             .Select(static (candidate, _) => (candidate.Type, candidate.Location))
             .Combine(duplicateNames)

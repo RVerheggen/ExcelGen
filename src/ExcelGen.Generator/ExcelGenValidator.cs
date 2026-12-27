@@ -18,9 +18,13 @@ internal static class ExcelGenValidator
         ICollection<DiagnosticInfo> diagnostics)
     {
         var isValid = ValidateModelType(type, diagnostics);
-        isValid &= ValidateColor(type, type, ExcelTypeMetadata.GetClassArgument(type, "HeaderBackgroundColor"), diagnostics);
-        isValid &= ValidateColor(type, type, ExcelTypeMetadata.GetClassArgument(type, "HeaderTextColor"), diagnostics);
-        isValid &= ValidateFontSize(type, diagnostics);
+        isValid &= ValidateColor(type, type, ExcelTypeMetadata.GetOwnClassArgument(type, "HeaderBackgroundColor"), diagnostics);
+        isValid &= ValidateColor(type, type, ExcelTypeMetadata.GetOwnClassArgument(type, "HeaderTextColor"), diagnostics);
+        isValid &= ValidateFontSize(
+            type.Locations.FirstOrDefault(),
+            type.Name,
+            ExcelTypeMetadata.GetOwnClassArgument(type, "FontSize"),
+            diagnostics);
 
         isValid &= ValidateConditionalStyles(type, type, diagnostics);
         foreach (var property in ExcelTypeMetadata.GetVisibleProperties(type))
@@ -54,6 +58,26 @@ internal static class ExcelGenValidator
         isValid &= ValidateTotals(type, properties, diagnostics);
         ValidateOrderGaps(type, properties, diagnostics);
         return isValid;
+    }
+
+    /// <summary>
+    /// Checks the defaults of the project once, instead of for every class that uses them.
+    /// </summary>
+    public static EquatableArray<DiagnosticInfo> ValidateDefaults(IAssemblySymbol assembly)
+    {
+        var diagnostics = new List<DiagnosticInfo>();
+        if (ExcelTypeMetadata.GetDefaultsAttribute(assembly) is { } defaults)
+        {
+            const string name = "ExcelDefaults";
+            var location = defaults.ApplicationSyntaxReference is { } syntax
+                ? Location.Create(syntax.SyntaxTree, syntax.Span)
+                : null;
+            ValidateColor(location, name, ExcelTypeMetadata.GetNamedArgument(defaults, "HeaderBackgroundColor"), diagnostics);
+            ValidateColor(location, name, ExcelTypeMetadata.GetNamedArgument(defaults, "HeaderTextColor"), diagnostics);
+            ValidateFontSize(location, name, ExcelTypeMetadata.GetNamedArgument(defaults, "FontSize"), diagnostics);
+        }
+
+        return new EquatableArray<DiagnosticInfo>(diagnostics);
     }
 
     private static bool ValidateModelType(INamedTypeSymbol type, ICollection<DiagnosticInfo> diagnostics)
@@ -136,28 +160,34 @@ internal static class ExcelGenValidator
         INamedTypeSymbol type,
         ISymbol target,
         string? color,
+        ICollection<DiagnosticInfo> diagnostics) =>
+        ValidateColor(GetLocation(type, target), GetName(type, target), color, diagnostics);
+
+    private static bool ValidateColor(
+        Location? location,
+        string name,
+        string? color,
         ICollection<DiagnosticInfo> diagnostics)
     {
         if (color == null || ExcelTypeMetadata.ParseColor(color) != null)
             return true;
 
-        diagnostics.Add(DiagnosticInfo.Create(
-            ExcelGenDiagnostics.InvalidColor,
-            GetLocation(type, target),
-            color,
-            GetName(type, target)));
+        diagnostics.Add(DiagnosticInfo.Create(ExcelGenDiagnostics.InvalidColor, location, color, name));
         return false;
     }
 
-    private static bool ValidateFontSize(INamedTypeSymbol type, ICollection<DiagnosticInfo> diagnostics)
+    private static bool ValidateFontSize(
+        Location? location,
+        string name,
+        string? value,
+        ICollection<DiagnosticInfo> diagnostics)
     {
-        var value = ExcelTypeMetadata.GetClassArgument(type, "FontSize");
         if (value == null ||
             !double.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out var fontSize) ||
             fontSize is > 0 and <= MaximumFontSize)
             return true;
 
-        Report(diagnostics, ExcelGenDiagnostics.InvalidFontSize, type, type.Name, value);
+        diagnostics.Add(DiagnosticInfo.Create(ExcelGenDiagnostics.InvalidFontSize, location, name, value));
         return false;
     }
 

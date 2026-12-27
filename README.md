@@ -74,6 +74,14 @@ public class Book
 
 See [Attributes](docs/Attributes.md) for all options and supported property types.
 
+To use the same look for all exports in a project, set defaults once (from version 1.1):
+
+```csharp
+[assembly: ExcelDefaults(FontName = "Arial", AutoSizeColumns = true, HeaderBackgroundColor = "#DDEBF7")]
+```
+
+[Classes can still differ](docs/Attributes.md#exceldefaultsattribute) from these defaults.
+
 ### Streams and smaller files
 
 ```csharp

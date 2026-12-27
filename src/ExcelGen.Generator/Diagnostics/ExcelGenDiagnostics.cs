@@ -84,7 +84,7 @@ internal static class ExcelGenDiagnostics
     public static readonly DiagnosticDescriptor InvalidFontSize =
         new("EXCELGEN010",
             "Invalid font size",
-            "Type '{0}' has font size '{1}'. Explicit font size must be greater than 0 and at most 409.",
+            "'{0}' has font size '{1}'. Explicit font size must be greater than 0 and at most 409.",
             Category,
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);

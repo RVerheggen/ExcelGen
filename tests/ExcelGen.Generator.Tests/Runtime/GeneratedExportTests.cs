@@ -403,6 +403,47 @@ public sealed class GeneratedExportTests
     }
 
     [Fact]
+    public void Classes_follow_the_defaults_of_the_project_unless_they_differ()
+    {
+        using var file = Export("""
+            [ExcelClass] public class Follows
+            {
+                [ExcelColumn] public string A { get; set; } = "a value that is wider than the default column";
+                [ExcelColumn(Total = ExcelTotal.Sum)] public int B { get; set; }
+            }
+            [ExcelClass(FontName = "Consolas", AutoSizeColumns = false, FreezeHeader = false, AutoFilter = false, WrapText = false, HeaderBackgroundColor = null, TotalLabel = "Sum")]
+            public class Differs
+            {
+                [ExcelColumn] public string A { get; set; } = "a value that is wider than the default column";
+                [ExcelColumn(Total = ExcelTotal.Sum)] public int B { get; set; }
+            }
+            """, """
+            Create(workbook =>
+            {
+                workbook.AddSheet("Follows", new[] { new Follows() });
+                workbook.AddSheet("Differs", new[] { new Differs() });
+            })
+            """, """
+            [assembly: ExcelDefaults(FontName = "Arial", FontSize = 14, AutoSizeColumns = true, FreezeHeader = true, AutoFilter = true,
+                WrapText = true, HeaderBackgroundColor = "#1F4E79", HeaderTextColor = ExcelColors.White, TotalLabel = "Totaal")]
+            """);
+
+        var follows = file.Worksheet("Follows");
+        var differs = file.Worksheet("Differs");
+        Assert.Equal(("Arial", 14d), (follows.Cell(2, 1).Style.Font.FontName, follows.Cell(2, 1).Style.Font.FontSize));
+        Assert.Equal(("Consolas", 14d), (differs.Cell(2, 1).Style.Font.FontName, differs.Cell(2, 1).Style.Font.FontSize));
+        Assert.True(follows.Column(1).Width > 40);
+        Assert.True(differs.Column(1).Width < 20);
+        Assert.Equal((1, 0), (follows.SheetView.SplitRow, differs.SheetView.SplitRow));
+        Assert.Equal((true, false), (follows.AutoFilter.IsEnabled, differs.AutoFilter.IsEnabled));
+        Assert.Equal((true, false), (follows.Cell(2, 1).Style.Alignment.WrapText, differs.Cell(2, 1).Style.Alignment.WrapText));
+        Assert.Equal("FF1F4E79", follows.Cell(1, 1).Style.Fill.BackgroundColor.Color.ToArgb().ToString("X8", System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(ClosedXML.Excel.XLFillPatternValues.None, differs.Cell(1, 1).Style.Fill.PatternType);
+        Assert.Equal(-1, differs.Cell(1, 1).Style.Font.FontColor.Color.ToArgb());
+        Assert.Equal(("Totaal", "Sum"), (follows.Cell(3, 1).GetString(), differs.Cell(3, 1).GetString()));
+    }
+
+    [Fact]
     public void Wrap_text_of_a_column_goes_before_that_of_the_class()
     {
         using var file = Export("""
@@ -613,13 +654,14 @@ public sealed class GeneratedExportTests
             tree.WithRootAndOptions(tree.GetRoot(), ((CSharpParseOptions)tree.Options).WithDocumentationMode(DocumentationMode.Diagnose));
     }
 
-    private static ClosedXML.Excel.XLWorkbook Export(string models, string workbook)
+    private static ClosedXML.Excel.XLWorkbook Export(string models, string workbook, string assemblyAttribute = "")
     {
         var result = GeneratorTestHarness.Run($$"""
             using System;
             using System.Collections.Generic;
             using System.Linq;
             using ExcelGen;
+            {{assemblyAttribute}}
             namespace Demo;
             {{models}}
             public static class Program

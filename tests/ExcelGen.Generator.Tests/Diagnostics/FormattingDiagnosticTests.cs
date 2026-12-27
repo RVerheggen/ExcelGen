@@ -397,4 +397,35 @@ public class FormattingDiagnosticTests
 
         Assert.Contains("only works on Uri", result.ErrorDiagnostic("EXCELGEN021").GetMessage(), StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData("HeaderTextColor = \"white\"", "EXCELGEN002")]
+    [InlineData("HeaderBackgroundColor = \"\"", "EXCELGEN002")]
+    [InlineData("FontSize = 0", "EXCELGEN010")]
+    public void Reports_mistakes_in_project_defaults_once(string setting, string id)
+    {
+        var result = GeneratorTestHarness.Run($$"""
+            using ExcelGen;
+            [assembly: ExcelDefaults({{setting}})]
+            [ExcelClass] public class A { [ExcelColumn] public int Value { get; set; } }
+            [ExcelClass] public class B { [ExcelColumn] public int Value { get; set; } }
+            """);
+
+        var diagnostic = result.ErrorDiagnostic(id);
+        Assert.Contains("'ExcelDefaults'", diagnostic.GetMessage(), StringComparison.Ordinal);
+        Assert.Equal(1, diagnostic.Location.GetLineSpan().StartLinePosition.Line);
+        result.Compiles();
+    }
+
+    [Fact]
+    public void Project_defaults_can_allow_order_gaps()
+    {
+        var result = GeneratorTestHarness.Run("""
+            using ExcelGen;
+            [assembly: ExcelDefaults(AllowOrderGaps = true)]
+            [ExcelClass] public class A { [ExcelColumn(Order = 3)] public int Value { get; set; } }
+            """);
+
+        result.HasNoGeneratorDiagnostics();
+    }
 }
