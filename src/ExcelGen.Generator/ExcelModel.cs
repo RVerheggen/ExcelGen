@@ -18,6 +18,7 @@ internal sealed record ExcelModel(
     bool AutoSizeColumns,
     bool FreezeHeader,
     bool AutoFilter,
+    string TotalLabel,
     EquatableArray<ExcelConditionalStyle> RowStyles,
     EquatableArray<ExcelColumnModel> Columns)
 {
@@ -38,6 +39,7 @@ internal sealed record ExcelModel(
             IsEnabled(type, "AutoSizeColumns"),
             IsEnabled(type, "FreezeHeader"),
             IsEnabled(type, "AutoFilter"),
+            ExcelTypeMetadata.GetClassArgument(type, "TotalLabel") ?? "Total",
             ExcelConditionalStyle.CreateAll(type),
             new EquatableArray<ExcelColumnModel>(ExcelColumnOrdering.GetColumns(type).Select(CreateColumn)));
 
@@ -65,5 +67,6 @@ internal sealed record ExcelModel(
                 ? !bool.TryParse(ExcelTypeMetadata.GetColumnArgument(column.Property, "IsLink"), out var isLink) || isLink
                 : null,
             ExcelBooleanModel.Create(column.Property),
-            ExcelTypeMetadata.GetDateType(column.Property.Type));
+            ExcelTypeMetadata.GetDateType(column.Property.Type),
+            ExcelTypeMetadata.GetColumnTotal(column.Property));
 }

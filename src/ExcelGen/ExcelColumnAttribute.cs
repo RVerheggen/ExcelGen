@@ -85,4 +85,9 @@ public sealed class ExcelColumnAttribute : Attribute
     /// Text for <c>false</c>, used together with <see cref="TrueText"/>. An empty text gives an empty cell.
     /// </summary>
     public string? FalseText { get; set; }
+
+    /// <summary>
+    /// What to calculate for this column in a totals row below the data.
+    /// </summary>
+    public ExcelTotal Total { get; set; } = ExcelTotal.None;
 }

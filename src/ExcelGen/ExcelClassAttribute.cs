@@ -51,6 +51,12 @@ public sealed class ExcelClassAttribute : Attribute
     public string? HeaderTextColor { get; set; }
 
     /// <summary>
+    /// Text in the first visible column of the totals row, unless that column has a total itself. An empty text
+    /// leaves the cell empty. The row only appears when a column sets <see cref="ExcelColumnAttribute.Total"/>.
+    /// </summary>
+    public string TotalLabel { get; set; } = "Total";
+
+    /// <summary>
     /// Allows gaps in column ordering without diagnostics.
     /// </summary>
     public bool AllowOrderGaps { get; set; } = false;

@@ -89,6 +89,23 @@ public static partial class ExcelGenRuntime
     public static void CompleteRow(ExcelWorksheet worksheet, int row) => Unwrap(worksheet).CompleteRow(row);
 
     /// <summary>
+    /// Calculate a total for an Excel column, for use by <see cref="WriteTotals"/>.
+    /// </summary>
+    public static void SetColumnTotal(ExcelWorksheet worksheet, int col, ExcelTotal total)
+    {
+        if (total is < ExcelTotal.None or > ExcelTotal.Max)
+            throw new ArgumentOutOfRangeException(nameof(total), total, "Unsupported total");
+
+        Unwrap(worksheet).ConfigureColumn(col).Total = total == ExcelTotal.None ? null : new ColumnTotal(total);
+    }
+
+    /// <summary>
+    /// Write the totals below the data, unless there is no data. The label is left out when its column is zero.
+    /// </summary>
+    public static void WriteTotals(ExcelWorksheet worksheet, int row, int labelCol, string label) =>
+        Unwrap(worksheet).WriteTotals(row, labelCol, label);
+
+    /// <summary>
     /// Set column width by Excel character units. Takes precedence over automatic sizing.
     /// </summary>
     public static void SetColumnWidth(ExcelWorksheet worksheet, int col, double widthInCharUnits) =>

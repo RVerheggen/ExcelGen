@@ -26,6 +26,7 @@ FontName | Supported | Set the worksheet font name when explicitly configured
 FontSize | Supported | Set a positive worksheet font size when explicitly configured
 HeaderBackgroundColor | Supported | Set the header background using `#RRGGBB`; see [Colors](#colors)
 HeaderTextColor | Supported | Set the header text color using `#RRGGBB`; see [Colors](#colors)
+TotalLabel | Supported | Text in the first visible column of the totals row, "Total" by default; see [Totals](#totals)
 AllowOrderGaps | Supported | Suppress warnings for gaps in column order
 WrapText | Supported | Set default wrap behavior for every worksheet cell; accepts `None` or `Wrap`
 
@@ -56,6 +57,7 @@ BackgroundColor | Supported | Set the background of the cells below the header u
 IsLink | Supported | Set to `false` to write a `Uri` as text instead of a [clickable link](#links)
 BooleanStyle | Supported | Show a `bool` as `TrueFalse` (default), `Number` or `Checkbox`; see [Booleans](#booleans)
 TrueText, FalseText | Supported | Show a `bool` as your own texts; see [Booleans](#booleans)
+Total | Supported | Show the `Sum`, `Average`, `Count`, `Min` or `Max` below the data; see [Totals](#totals)
 WrapText | Supported | Override class-level wrapping with `None` or `Wrap`; defaults to `Inherit`
 
 ### Supported property types
@@ -164,6 +166,37 @@ public class Order
 - The style is decided during the export. It does not change when someone edits the file in Excel.
 
 For negative numbers, a number format is often enough: `[ExcelColumn(Format = "0.00;[Red]-0.00")]`.
+
+### Totals
+
+`Total` calculates something for a column and shows it in a row below the data:
+
+```csharp
+[ExcelClass]
+public class Order
+{
+    [ExcelColumn]
+    public string Customer { get; set; }
+
+    [ExcelColumn(Format = "0.00", Total = ExcelTotal.Sum)]
+    public decimal Amount { get; set; }
+
+    [ExcelColumn(Total = ExcelTotal.Average)]
+    public int? Rating { get; set; }
+}
+```
+
+Total | Works on
+------|---------
+`Sum`, `Average` | Numbers, `TimeSpan`, and `bool` shown as `Number`
+`Min`, `Max` | The same, plus dates and times
+`Count` | Everything; counts the cells with a value
+
+- The row only appears when at least one column has a `Total` and there is at least one item.
+- The first visible column shows "Total", unless it has a total itself. Change the text with `[ExcelClass(TotalLabel = "Totaal")]`.
+- The totals are formulas, so they change when someone edits or filters the rows in Excel. The calculated values are also stored, for programs that do not calculate formulas.
+- Totals are bold and use the number format and alignment of the column. A `Count` does not use the number format. Colors and conditional styles do not apply.
+- A total can be wider than the values above it, and Excel shows `####` when it does not fit. `AutoSizeColumns` makes room for it; otherwise, set a `Width`.
 
 ### Links
 

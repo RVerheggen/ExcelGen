@@ -76,12 +76,27 @@ internal static class ExcelMapperEmitter
             "if (it is null) throw new global::System.InvalidOperationException(" +
             "\"Item \" + (row - 1) + \" of the list is null. Remove null items before exporting.\"); " +
             "WriteRow(ws, row++, it); }"));
+        AddTotalsStatement(model, statements);
 
         return GeneratorHelpers.VoidMethod(
             "WriteSheet",
             statements,
             GeneratorHelpers.Parameter("ws", "ExcelWorksheet"),
             GeneratorHelpers.Parameter("items", $"IEnumerable<{model.Type.FullName}>"));
+    }
+
+    private static void AddTotalsStatement(ExcelModel model, ICollection<StatementSyntax> statements)
+    {
+        if (model.Columns.All(static column => column.Total == ExcelTotal.None))
+            return;
+
+        var labelColumn = model.Columns
+            .Where(static column => column.IsHidden != true)
+            .OrderBy(static column => column.ExcelIndex)
+            .FirstOrDefault();
+        var labelIndex = model.TotalLabel.Length > 0 && labelColumn is { Total: ExcelTotal.None } ? labelColumn.ExcelIndex : 0;
+        statements.Add(ParseStatement(
+            $"ExcelGenRuntime.WriteTotals(ws, row, {labelIndex}, {GeneratorHelpers.Literal(model.TotalLabel)});"));
     }
 
     private static void AddFontStatement(ExcelModel model, ICollection<StatementSyntax> statements)
@@ -320,6 +335,9 @@ internal static class ExcelMapperEmitter
                     $"ExcelGenRuntime.AddColumnStyle(ws, {column.ExcelIndex}, {GetArgbLiteral(style.TextColor)}, " +
                     $"{GetArgbLiteral(style.BackgroundColor)}, {(style.IsBold ? "true" : "false")});"));
             }
+
+            if (column.Total != ExcelTotal.None)
+                statements.Add(ParseStatement($"ExcelGenRuntime.SetColumnTotal(ws, {column.ExcelIndex}, ExcelTotal.{column.Total});"));
 
             AddColumnAlignmentStatements(column, statements);
 

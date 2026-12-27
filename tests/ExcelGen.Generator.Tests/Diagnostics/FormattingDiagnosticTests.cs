@@ -372,4 +372,34 @@ public class FormattingDiagnosticTests
                 public static bool IsStatic { get; set; }
             }
             """);
+
+    [Theory]
+    [InlineData("string", "Sum", "only works on numbers and TimeSpan")]
+    [InlineData("DateTime", "Average", "only works on numbers and TimeSpan")]
+    [InlineData("DayOfWeek", "Max", "only works on numbers, dates and times")]
+    [InlineData("bool?", "Sum", "BooleanStyle")]
+    [InlineData("int", "Sum + 40", "does not exist")]
+    public void Reports_totals_that_do_not_work_for_the_type(string type, string total, string message)
+    {
+        var result = RunTotal(type, total);
+
+        Assert.Contains(message, result.ErrorDiagnostic("EXCELGEN020").GetMessage(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("string?", "Count")]
+    [InlineData("bool", "Count")]
+    [InlineData("decimal?", "Average")]
+    [InlineData("TimeSpan?", "Sum")]
+    [InlineData("DateOnly?", "Min")]
+    [InlineData("TimeOnly", "Max")]
+    [InlineData("DateTimeOffset", "Max")]
+    public void Accepts_totals_that_work_for_the_type(string type, string total) => RunTotal(type, total).Compiles();
+
+    private static GeneratorTestContext RunTotal(string type, string total) =>
+        GeneratorTestHarness.Run($$"""
+            using System;
+            using ExcelGen;
+            [ExcelClass] public class Row { [ExcelColumn(Total = ExcelTotal.{{total}})] public {{type}} Value { get; set; } = default!; }
+            """);
 }

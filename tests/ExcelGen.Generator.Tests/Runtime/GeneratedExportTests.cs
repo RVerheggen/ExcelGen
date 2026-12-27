@@ -265,6 +265,113 @@ public sealed class GeneratedExportTests
         Assert.True(file.Worksheet(1).Column(2).Width > file.Worksheet(1).Column(1).Width);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData(".Select(row => row)")]
+    public void Totals_are_calculated_below_the_data(string query)
+    {
+        using var file = Export("""
+            [ExcelClass(AutoFilter = true, AutoSizeColumns = true)]
+            public class Row
+            {
+                [ExcelColumn(BackgroundColor = "#FFF2CC")] public string Name { get; set; } = "x";
+                [ExcelColumn(Format = "0.00", Total = ExcelTotal.Sum, BackgroundColor = "#FFF2CC"), ExcelStyleWhen(nameof(IsRed), TextColor = "#FF0000")] public decimal Amount { get; set; }
+                [ExcelColumn(Total = ExcelTotal.Average)] public int? Rating { get; set; }
+                [ExcelColumn(Total = ExcelTotal.Count, Format = "yyyy")] public DateTime? Paid { get; set; }
+                [ExcelColumn(Total = ExcelTotal.Min)] public DateTime First { get; set; }
+                [ExcelColumn(Total = ExcelTotal.Max)] public DateTime Last { get; set; }
+                [ExcelColumn(Total = ExcelTotal.Sum)] public TimeSpan Worked { get; set; }
+                [ExcelColumn(Total = ExcelTotal.Sum, BooleanStyle = ExcelBooleanStyle.Number)] public bool IsRed { get; set; }
+                [ExcelColumn(Total = ExcelTotal.Count)] public Uri? Site { get; set; }
+                [ExcelColumn(Total = ExcelTotal.Average)] public double? Nothing { get; set; }
+                [ExcelColumn] public string Notes { get; set; } = "y";
+            }
+            """, $$"""
+            new[]
+            {
+                new Row { Amount = 0.1m, Rating = 4, Paid = new DateTime(2026, 1, 1), First = new DateTime(2026, 1, 2), Last = new DateTime(2026, 1, 2), Worked = TimeSpan.FromHours(20) },
+                new Row { Amount = 0.2m, First = new DateTime(2025, 1, 2), Last = new DateTime(2026, 1, 2, 12, 0, 0), Worked = TimeSpan.FromHours(10), Site = new Uri("https://example.com") },
+                new Row { Amount = -2, Rating = 5, First = new DateTime(2026, 1, 2), Last = new DateTime(2025, 1, 2), IsRed = true }
+            }{{query}}.ToExcel()
+            """);
+
+        var sheet = file.Worksheet(1);
+        Assert.Equal("Total", sheet.Cell(5, 1).Value);
+        AssertTotal(2, "SUBTOTAL(109,B2:B4)", -1.7);
+        AssertTotal(3, "SUBTOTAL(101,C2:C4)", 4.5);
+        AssertTotal(4, "SUBTOTAL(103,D2:D4)", 1);
+        AssertTotal(5, "SUBTOTAL(105,E2:E4)", new DateTime(2025, 1, 2).ToOADate());
+        AssertTotal(6, "SUBTOTAL(104,F2:F4)", new DateTime(2026, 1, 2, 12, 0, 0).ToOADate());
+        AssertTotal(7, "SUBTOTAL(109,G2:G4)", 1.25);
+        AssertTotal(8, "SUBTOTAL(109,H2:H4)", 1);
+        AssertTotal(9, "SUBTOTAL(103,I2:I4)", 1);
+        Assert.True(sheet.Cell(5, 10).IsEmpty());
+        Assert.True(sheet.Cell(5, 11).IsEmpty());
+        Assert.All(Enumerable.Range(1, 9), column => Assert.True(sheet.Cell(5, column).Style.Font.Bold));
+        Assert.All(Enumerable.Range(1, 11), column =>
+            Assert.Equal(ClosedXML.Excel.XLFillPatternValues.None, sheet.Cell(5, column).Style.Fill.PatternType));
+        Assert.Equal("0.00", sheet.Cell(5, 2).Style.NumberFormat.Format);
+        Assert.Equal(0xFF000000, unchecked((uint)sheet.Cell(5, 2).Style.Font.FontColor.Color.ToArgb()));
+        Assert.Equal([0, 14, 22, 46], new[] { 4, 5, 6, 7 }.Select(column => sheet.Cell(5, column).Style.NumberFormat.NumberFormatId));
+        Assert.Equal("A1:K4", sheet.AutoFilter.Range.RangeAddress.ToString());
+
+        void AssertTotal(int column, string formula, double value)
+        {
+            var cell = sheet.Cell(5, column);
+            Assert.Equal(formula, cell.FormulaA1);
+            Assert.Equal(value, cell.CachedValue.GetUnifiedNumber());
+        }
+    }
+
+    [Theory]
+    [InlineData("", "Total", "", 1)]
+    [InlineData("TotalLabel = \"Totaal\"", "Totaal", "", 1)]
+    [InlineData("TotalLabel = \"\"", "", "", 1)]
+    [InlineData("", "Total", "IsHidden = true", 2)]
+    [InlineData("", "", "Total = ExcelTotal.Count", 2)]
+    public void Total_label_goes_in_the_first_visible_column(string classArguments, string label, string firstColumn, int labelColumn)
+    {
+        using var file = Export($$"""
+            [ExcelClass({{classArguments}})] public class Row
+            {
+                [ExcelColumn({{firstColumn}})] public string A { get; set; } = "a";
+                [ExcelColumn] public string B { get; set; } = "b";
+                [ExcelColumn(Total = ExcelTotal.Sum)] public int C { get; set; } = 1;
+            }
+            """, "new[] { new Row() }.ToExcel()");
+
+        var cells = Enumerable.Range(1, 2).Where(column => !file.Worksheet(1).Cell(3, column).HasFormula);
+        Assert.All(cells, column => Assert.Equal(column == labelColumn ? label : "", file.Worksheet(1).Cell(3, column).GetString()));
+        Assert.True(file.Worksheet(1).Cell(3, 3).HasFormula);
+    }
+
+    [Theory]
+    [InlineData("Total = ExcelTotal.Sum", "new Row[0]", 1)]
+    [InlineData("Total = ExcelTotal.None", "new[] { new Row() }", 2)]
+    [InlineData("", "new[] { new Row() }", 2)]
+    public void No_totals_row_without_items_or_totals(string column, string items, int expectedRows)
+    {
+        using var file = Export(
+            $$"""[ExcelClass] public class Row { [ExcelColumn] public string A { get; set; } = "a"; [ExcelColumn({{column}})] public int B { get; set; } }""",
+            items + ".ToExcel()");
+
+        Assert.Equal(expectedRows, file.Worksheet(1).LastRowUsed()!.RowNumber());
+    }
+
+    [Fact]
+    public void Automatic_width_leaves_room_for_totals()
+    {
+        using var file = Export("""
+            [ExcelClass(AutoSizeColumns = true)] public class Row
+            {
+                [ExcelColumn(Name = "A", Format = "#,##0.00")] public double Normal { get; set; } = 900000;
+                [ExcelColumn(Name = "B", Format = "#,##0.00", Total = ExcelTotal.Sum)] public double Total { get; set; } = 900000;
+            }
+            """, "Enumerable.Range(1, 1000).Select(_ => new Row()).ToExcel()");
+
+        Assert.True(file.Worksheet(1).Column(2).Width > file.Worksheet(1).Column(1).Width + 3);
+    }
+
     [Fact]
     public void Missing_dates_and_times_give_empty_cells()
     {
