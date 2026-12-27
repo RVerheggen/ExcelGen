@@ -182,6 +182,79 @@ public sealed class GeneratedExportTests
         static string Hex(ClosedXML.Excel.XLColor color) => color.Color.ToArgb().ToString("X8", System.Globalization.CultureInfo.InvariantCulture);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData(".Select(row => row)")]
+    public void Conditional_styles_apply_to_cells_and_rows(string query)
+    {
+        using var file = Export("""
+            [ExcelClass(AutoSizeColumns = true, FontName = "Arial")]
+            [ExcelStyleWhen(nameof(Row.IsCancelled), TextColor = "#808080", BackgroundColor = "#EEEEEE")]
+            [ExcelStyleWhen(nameof(Row.IsNew), Bold = true)]
+            public class Row
+            {
+                [ExcelColumn, ExcelStyleWhen(nameof(IsLate), TextColor = "#C00000", Bold = true)] public DateTime? Due { get; set; }
+                [ExcelColumn(BackgroundColor = "#FFF2CC", Format = "0.0")] public int? Amount { get; set; }
+                [ExcelColumn] public Uri? Site { get; set; }
+                [ExcelColumn] public string? Text { get; set; }
+                public bool IsLate { get; set; }
+                public bool IsCancelled { get; set; }
+                public bool IsNew { get; set; }
+            }
+            """, $$"""
+            new[]
+            {
+                new Row { Due = new DateTime(2026, 1, 2), Amount = 1, Site = new Uri("https://example.com"), Text = "a" },
+                new Row { Due = new DateTime(2026, 1, 2), Amount = 2, Site = new Uri("https://example.com"), Text = "b", IsLate = true, IsCancelled = true, IsNew = true },
+                new Row { IsCancelled = true },
+                new Row { Due = new DateTime(2026, 1, 2), Amount = 4, Text = "d", IsNew = true },
+                new Row { Due = new DateTime(2026, 1, 2), Amount = 5, Text = "e" }
+            }{{query}}.ToExcel()
+            """);
+
+        const string None = "none";
+        var sheet = file.Worksheet(1);
+        Assert.Equal(["FF000000", "FF000000", "FF0563C1", "FF000000"], Cells(2, TextColor));
+        Assert.Equal([None, "FFFFF2CC", None, None], Cells(2, Fill));
+        Assert.Equal(["FFC00000", "FF808080", "FF808080", "FF808080"], Cells(3, TextColor));
+        Assert.Equal([None, "FFEEEEEE", "FFEEEEEE", "FFEEEEEE"], Cells(3, Fill));
+        Assert.Equal([true, false, false, false], Cells(3, IsBold));
+        Assert.Equal(["FFEEEEEE", "FFEEEEEE", "FFEEEEEE", "FFEEEEEE"], Cells(4, Fill));
+        Assert.Equal([None, "FFFFF2CC", None, None], Cells(5, Fill));
+        Assert.Equal([true, true, true, true], Cells(5, IsBold));
+        Assert.Equal(Cells(2, Fill), Cells(6, Fill));
+        Assert.Equal([false, false, false, false], Cells(6, IsBold));
+
+        Assert.All(Enumerable.Range(2, 5), row => Assert.Equal("Arial", sheet.Cell(row, 4).Style.Font.FontName));
+        Assert.Equal("0.0", sheet.Cell(3, 2).Style.NumberFormat.Format);
+        Assert.Equal(new DateTime(2026, 1, 2), sheet.Cell(3, 1).Value);
+        Assert.True(sheet.Cell(3, 3).HasFormula);
+        Assert.True(sheet.Column(3).Width > 15);
+
+        T[] Cells<T>(int row, Func<ClosedXML.Excel.IXLCell, T> read) => [.. Enumerable.Range(1, 4).Select(column => read(sheet.Cell(row, column)))];
+        static bool IsBold(ClosedXML.Excel.IXLCell cell) => cell.Style.Font.Bold;
+        static string TextColor(ClosedXML.Excel.IXLCell cell) => Hex(cell.Style.Font.FontColor);
+        static string Fill(ClosedXML.Excel.IXLCell cell) =>
+            cell.Style.Fill.PatternType == ClosedXML.Excel.XLFillPatternValues.None ? None : Hex(cell.Style.Fill.BackgroundColor);
+        static string Hex(ClosedXML.Excel.XLColor color) => color.Color.ToArgb().ToString("X8", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    [Fact]
+    public void Automatic_width_leaves_room_for_bold_cells()
+    {
+        const string Models = """
+            [ExcelClass(AutoSizeColumns = true)] public class Row
+            {
+                [ExcelColumn(Name = "A")] public string Normal { get; set; } = "A long text that decides the width";
+                [ExcelColumn(Name = "B"), ExcelStyleWhen(nameof(IsBold), Bold = true)] public string Bold { get; set; } = "A long text that decides the width";
+                public bool IsBold { get; set; }
+            }
+            """;
+        using var file = Export(Models, "new[] { new Row { IsBold = true }, new Row() }.ToExcel()");
+
+        Assert.True(file.Worksheet(1).Column(2).Width > file.Worksheet(1).Column(1).Width);
+    }
+
     [Fact]
     public void Missing_dates_and_times_give_empty_cells()
     {

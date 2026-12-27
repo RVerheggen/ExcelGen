@@ -71,6 +71,19 @@ public static partial class ExcelGenRuntime
         Unwrap(worksheet).SetColumnFill(col, GetArgb(r, g, b));
 
     /// <summary>
+    /// Prepare another style for a column, to use for some of its cells. The styles are numbered from 1.
+    /// Colors are written as AARRGGBB, or null to keep the one of the column.
+    /// </summary>
+    public static void AddColumnStyle(ExcelWorksheet worksheet, int col, string? textColor, string? backgroundColor, bool isBold) =>
+        Unwrap(worksheet).AddColumnStyle(col, textColor, backgroundColor, isBold);
+
+    /// <summary>
+    /// Use a style from <see cref="AddColumnStyle"/> for the next cells of a column, or 0 for its normal style.
+    /// </summary>
+    public static void UseColumnStyle(ExcelWorksheet worksheet, int col, int style) =>
+        Unwrap(worksheet).UseColumnStyle(col, style);
+
+    /// <summary>
     /// Give the remaining cells of a row the background color of their column.
     /// </summary>
     public static void CompleteRow(ExcelWorksheet worksheet, int row) => Unwrap(worksheet).CompleteRow(row);

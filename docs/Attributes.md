@@ -136,6 +136,35 @@ public class Order
 - Cells without a value get the background color too.
 - [Links](#links) are blue, unless their column has a `TextColor`.
 
+### Conditional styles
+
+`[ExcelStyleWhen]` changes the style of cells for which a `bool` property is true. On a property it applies to that cell, and on the class it applies to the whole row.
+
+```csharp
+[ExcelClass]
+[ExcelStyleWhen(nameof(Order.IsCancelled), TextColor = "#808080")]
+public class Order
+{
+    [ExcelColumn]
+    [ExcelStyleWhen(nameof(IsOverdue), TextColor = "#C00000", Bold = true)]
+    public DateTime DueDate { get; set; }
+
+    [ExcelColumn]
+    public bool IsPaid { get; set; }
+
+    public bool IsCancelled { get; set; }
+    public bool IsOverdue => !IsPaid && DueDate < DateTime.Today;
+}
+```
+
+- The condition is a public `bool` property of the class or its base classes. It does not need to be a column.
+- You can set `TextColor`, `BackgroundColor` and `Bold`. What you leave out keeps the normal style of the column.
+- Only the first style that applies is used. Those of a column go before those of the class.
+- Above the class, C# needs the class name: `nameof(Order.IsCancelled)`.
+- The style is decided during the export. It does not change when someone edits the file in Excel.
+
+For negative numbers, a number format is often enough: `[ExcelColumn(Format = "0.00;[Red]-0.00")]`.
+
 ### Links
 
 `Uri` properties with a web address (`http` or `https`) or email address (`mailto`) can be clicked in Excel. To write them as text, use `[ExcelColumn(IsLink = false)]`.

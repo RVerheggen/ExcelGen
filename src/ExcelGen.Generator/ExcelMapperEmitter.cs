@@ -161,8 +161,17 @@ internal static class ExcelMapperEmitter
     private static MethodDeclarationSyntax CreateWriteRowMethod(ExcelModel model, string nullable)
     {
         var statements = new List<StatementSyntax>();
+        if (model.RowStyles.Count > 0)
+            statements.Add(ParseStatement($"int rowStyle = {GetStyleNumber(model.RowStyles, firstNumber: 1, "0")};"));
+
         foreach (var column in model.Columns)
         {
+            if (model.RowStyles.Count + column.Styles.Count > 0)
+            {
+                var style = GetStyleNumber(column.Styles, model.RowStyles.Count + 1, model.RowStyles.Count > 0 ? "rowStyle" : "0");
+                statements.Add(ParseStatement($"ExcelGenRuntime.UseColumnStyle(ws, {column.ExcelIndex}, {style});"));
+            }
+
             // Unsupported types could otherwise convert implicitly to an unintended overload, such as char to long.
             var property = $"item.{GeneratorHelpers.EscapeKeyword(column.PropertyName)}";
             var value = column switch
@@ -185,7 +194,8 @@ internal static class ExcelMapperEmitter
             statements.Add(ParseStatement($"ExcelGenRuntime.{method}(ws, rowIndex, {column.ExcelIndex}, {value});"));
         }
 
-        if (model.Columns.Any(static column => column.BackgroundColor != null))
+        if (model.Columns.Any(static column => column.BackgroundColor != null || column.Styles.Any(HasBackground)) ||
+            model.RowStyles.Any(HasBackground))
             statements.Add(ParseStatement("ExcelGenRuntime.CompleteRow(ws, rowIndex);"));
 
         return GeneratorHelpers.VoidMethod(
@@ -195,6 +205,13 @@ internal static class ExcelMapperEmitter
             GeneratorHelpers.Parameter("rowIndex", "int"),
             GeneratorHelpers.Parameter("item", model.Type.FullName));
     }
+
+    // The styles of the row come first in every column, followed by the column's own.
+    private static string GetStyleNumber(IReadOnlyList<ExcelConditionalStyle> styles, int firstNumber, string otherwise) =>
+        string.Concat(styles.Select((style, index) =>
+            $"item.{GeneratorHelpers.EscapeKeyword(style.Condition)} ? {firstNumber + index} : ")) + otherwise;
+
+    private static bool HasBackground(ExcelConditionalStyle style) => style.BackgroundColor != null;
 
     // Reads the property only once, with syntax that C# 7.3 also supports.
     private static string ConvertBoolean(
@@ -278,6 +295,13 @@ internal static class ExcelMapperEmitter
                     $"ExcelGenRuntime.SetColumnBackgroundColor(ws, {column.ExcelIndex}, {color.R}, {color.G}, {color.B});"));
             }
 
+            foreach (var style in model.RowStyles.Concat(column.Styles))
+            {
+                statements.Add(ParseStatement(
+                    $"ExcelGenRuntime.AddColumnStyle(ws, {column.ExcelIndex}, {GetArgbLiteral(style.TextColor)}, " +
+                    $"{GetArgbLiteral(style.BackgroundColor)}, {(style.IsBold ? "true" : "false")});"));
+            }
+
             AddColumnAlignmentStatements(column, statements);
 
             if (column.WrapText is { } wrapText and not -1)
@@ -344,6 +368,9 @@ internal static class ExcelMapperEmitter
             "if (value == null) return null; " +
             $"switch (({model.UnderlyingType})value.Value) {{ {cases} default: return value.Value.ToString(); }} }}")!;
     }
+
+    private static string GetArgbLiteral((byte R, byte G, byte B)? color) =>
+        color is { } value ? FormattableString.Invariant($"\"FF{value.R:X2}{value.G:X2}{value.B:X2}\"") : "null";
 
     private static string GetWrapTextExpression(int value) => value switch
     {
