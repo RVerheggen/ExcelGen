@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace ExcelGen.Runtime.Writing;
 
@@ -10,6 +12,15 @@ namespace ExcelGen.Runtime.Writing;
 internal abstract class SheetSource(string name)
 {
     public string Name { get; } = name;
+
+    /// <summary>Whether the data can only be read with <see cref="WriteAsync"/>.</summary>
+    public virtual bool IsAsync => false;
+
+    public virtual Task WriteAsync(Utf8Writer writer, Stream stream, StyleTable styles, CancellationToken cancellationToken)
+    {
+        Write(writer, stream, styles);
+        return Task.CompletedTask;
+    }
 
     public abstract void Write(Utf8Writer writer, Stream stream, StyleTable styles);
 }

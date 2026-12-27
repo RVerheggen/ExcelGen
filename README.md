@@ -99,6 +99,18 @@ app.MapGet("/people", async (HttpResponse response) =>
 
 `SaveToAsync` keeps the finished file in memory until it has been sent, so it needs more memory than `SaveTo`. If the export fails, nothing has been sent yet.
 
+### Rows straight from a database
+
+On .NET 8 and higher, you can also export an `IAsyncEnumerable`. Each row is written as it comes in, so the rows are never in memory all at once. With Entity Framework Core:
+
+```csharp
+var orders = db.Orders.AsNoTracking().AsAsyncEnumerable();
+
+await orders.ToExcel().SaveAsAsync("orders.xlsx");
+```
+
+`SaveToAsync` and `ToByteArrayAsync` work too, and all three accept a `CancellationToken`, which is passed on to your query. The query runs each time you save. `AutoSizeColumns` keeps the written rows in memory until the last one is known, so use a fixed `Width` for very large exports.
+
 ## Benchmarks
 
 Exporting 50,000 rows with 10 columns:
