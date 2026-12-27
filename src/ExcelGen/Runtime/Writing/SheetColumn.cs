@@ -29,6 +29,8 @@ internal sealed class SheetColumn
     public ExcelHorizontalAlignment Horizontal { get; set; } = ExcelHorizontalAlignment.General;
     public ExcelVerticalAlignment Vertical { get; set; } = ExcelVerticalAlignment.Bottom;
     public bool? Wrap { get; set; }
+    public string? TextColor { get; set; }
+    public string? Fill { get; set; }
     public double? Width { get; set; }
     public bool IsHidden { get; set; }
 
@@ -36,6 +38,8 @@ internal sealed class SheetColumn
     public string? DateSample { get; set; }
 
     public FontStyle Font { get; private set; }
+
+    /// <summary>The style of the whole column. Without its colors, because those stop at the last row.</summary>
     public int Style { get; private set; }
 
     public CellStart Header { get; private set; } = CellStart.Get(0);
@@ -47,14 +51,19 @@ internal sealed class SheetColumn
     /// <summary>The width in pixels that fits the measured cells, or zero when nothing was measured.</summary>
     public double WidestPixels { get; set; }
 
-    public void ResolveStyles(CellStyle sheetStyle, string? headerFill, StyleTable styles)
+    public void ResolveStyles(CellStyle sheetStyle, string? headerFill, string? headerTextColor, StyleTable styles)
     {
         var style = GetStyle(sheetStyle);
         Font = style.Font;
-        Style = styles.GetIndex(style);
+        Style = styles.GetIndex(style with { Font = style.Font with { Color = null }, Fill = null });
         // The number format is meant for data; one with a text section could alter or hide the header.
-        Header = CellStart.Get(styles.GetIndex(style with { Font = style.Font with { Bold = true }, Fill = headerFill, Format = null }));
-        Data = CellStart.Get(Style);
+        Header = CellStart.Get(styles.GetIndex(style with
+        {
+            Font = style.Font with { Bold = true, Color = headerTextColor },
+            Fill = headerFill,
+            Format = null
+        }));
+        Data = CellStart.Get(styles.GetIndex(style));
         Date = GetDefaultFormat(style, ShortDateFormat, styles);
         DateTime = GetDefaultFormat(style, ShortDateTimeFormat, styles);
         Time = GetDefaultFormat(style, ElapsedTimeFormat, styles);
@@ -107,6 +116,8 @@ internal sealed class SheetColumn
 
     private CellStyle GetStyle(CellStyle sheetStyle) => sheetStyle with
     {
+        Font = sheetStyle.Font with { Color = TextColor },
+        Fill = Fill,
         Format = Format,
         Horizontal = Horizontal,
         Vertical = Vertical,

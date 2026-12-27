@@ -46,6 +46,11 @@ public sealed class ExcelClassAttribute : Attribute
     public string HeaderBackgroundColor { get; set; } = ExcelColors.White;
 
     /// <summary>
+    /// Header text color as hex string. Can use constants from <see cref="ExcelColors"/>.
+    /// </summary>
+    public string? HeaderTextColor { get; set; }
+
+    /// <summary>
     /// Allows gaps in column ordering without diagnostics.
     /// </summary>
     public bool AllowOrderGaps { get; set; } = false;

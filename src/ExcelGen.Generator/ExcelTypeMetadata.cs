@@ -121,9 +121,8 @@ internal static class ExcelTypeMetadata
         return GetNamedArgument(attribute, name);
     }
 
-    public static (byte R, byte G, byte B)? GetHeaderColor(INamedTypeSymbol type)
+    public static (byte R, byte G, byte B)? ParseColor(string? color)
     {
-        var color = GetClassArgument(type, "HeaderBackgroundColor");
         if (color is not { Length: 7 } || color[0] != '#')
             return null;
 

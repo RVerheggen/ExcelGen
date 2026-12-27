@@ -16,6 +16,8 @@ internal sealed record ExcelColumnModel(
     int? HorizontalAlignment,
     int? VerticalAlignment,
     int? WrapText,
+    (byte R, byte G, byte B)? TextColor,
+    (byte R, byte G, byte B)? BackgroundColor,
     bool IsNullable,
     bool? IsLink,
     ExcelBooleanModel? Boolean,

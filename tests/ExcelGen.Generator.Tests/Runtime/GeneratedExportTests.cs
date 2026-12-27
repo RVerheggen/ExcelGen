@@ -140,6 +140,48 @@ public sealed class GeneratedExportTests
             [.. Enumerable.Range(1, 7).Select(column => sheet.Cell(row, column).Value)];
     }
 
+    [Theory]
+    [InlineData("new List<Row> { new Row { Id = 1, Site = new Uri(\"https://example.com\") }, new Row(), new Row { Id = 3, Notes = \"x\" } }")]
+    [InlineData("new[] { 1, 0, 3 }.Select(i => i == 1 ? new Row { Id = 1, Site = new Uri(\"https://example.com\") } : i == 0 ? new Row() : new Row { Id = 3, Notes = \"x\" })")]
+    public void Colors_apply_to_the_header_and_to_every_cell_up_to_the_last_row(string items)
+    {
+        using var file = Export("""
+            [ExcelClass(AutoSizeColumns = true, HeaderBackgroundColor = "#1F4E79", HeaderTextColor = ExcelColors.White)] public class Row
+            {
+                [ExcelColumn] public int? Id { get; set; }
+                [ExcelColumn(TextColor = "#C00000")] public Uri? Site { get; set; }
+                [ExcelColumn(BackgroundColor = "#FFF2CC")] public string? Notes { get; set; }
+                [ExcelColumn(TextColor = "#C00000", BackgroundColor = "#E2EFDA")] public DateTime? Date { get; set; }
+                [ExcelColumn] public string? Plain { get; set; }
+            }
+            """, $"({items}).ToExcel()");
+
+        var sheet = file.Worksheet(1);
+        for (var column = 1; column <= 5; column++)
+        {
+            Assert.Equal("FF1F4E79", Fill(1, column));
+            Assert.Equal("FFFFFFFF", TextColor(1, column));
+        }
+
+        for (var row = 2; row <= 4; row++)
+        {
+            Assert.Equal("FFFFF2CC", Fill(row, 3));
+            Assert.Equal("FFE2EFDA", Fill(row, 4));
+            Assert.Equal("FFC00000", TextColor(row, 4));
+        }
+
+        Assert.Equal("FFC00000", TextColor(2, 2));
+        Assert.Equal(1, sheet.Cell(2, 1).Value);
+        Assert.Equal(3, sheet.Cell(4, 1).Value);
+        Assert.Equal("x", sheet.Cell(4, 3).Value);
+        foreach (var cell in new[] { sheet.Cell(2, 1), sheet.Cell(2, 5), sheet.Cell(5, 3), sheet.Cell(5, 4) })
+            Assert.Equal(ClosedXML.Excel.XLFillPatternValues.None, cell.Style.Fill.PatternType);
+
+        string Fill(int row, int column) => Hex(sheet.Cell(row, column).Style.Fill.BackgroundColor);
+        string TextColor(int row, int column) => Hex(sheet.Cell(row, column).Style.Font.FontColor);
+        static string Hex(ClosedXML.Excel.XLColor color) => color.Color.ToArgb().ToString("X8", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     [Fact]
     public void Missing_dates_and_times_give_empty_cells()
     {

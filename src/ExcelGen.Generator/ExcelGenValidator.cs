@@ -18,7 +18,8 @@ internal static class ExcelGenValidator
         ICollection<DiagnosticInfo> diagnostics)
     {
         var isValid = ValidateModelType(type, diagnostics);
-        ValidateHeaderColor(type, diagnostics);
+        ValidateColor(type, type, ExcelTypeMetadata.GetClassArgument(type, "HeaderBackgroundColor"), diagnostics);
+        ValidateColor(type, type, ExcelTypeMetadata.GetClassArgument(type, "HeaderTextColor"), diagnostics);
         isValid &= ValidateFontSize(type, diagnostics);
         isValid &= ValidateClassFormatting(type, diagnostics);
 
@@ -33,6 +34,12 @@ internal static class ExcelGenValidator
         }
 
         ValidatePropertyTypes(type, properties, diagnostics);
+        foreach (var property in properties)
+        {
+            ValidateColor(type, property, ExcelTypeMetadata.GetColumnArgument(property, "TextColor"), diagnostics);
+            ValidateColor(type, property, ExcelTypeMetadata.GetColumnArgument(property, "BackgroundColor"), diagnostics);
+        }
+
         isValid &= ValidateNullableFormatting(type, properties, diagnostics);
         isValid &= ValidateColumnNames(type, properties, diagnostics);
         isValid &= ValidateColumnOrders(type, properties, diagnostics);
@@ -92,11 +99,20 @@ internal static class ExcelGenValidator
             _ => "its getter is not public"
         };
 
-    private static void ValidateHeaderColor(INamedTypeSymbol type, ICollection<DiagnosticInfo> diagnostics)
+    private static void ValidateColor(
+        INamedTypeSymbol type,
+        ISymbol target,
+        string? color,
+        ICollection<DiagnosticInfo> diagnostics)
     {
-        var color = ExcelTypeMetadata.GetClassArgument(type, "HeaderBackgroundColor");
-        if (color != null && ExcelTypeMetadata.GetHeaderColor(type) == null)
-            Report(diagnostics, ExcelGenDiagnostics.InvalidColor, type, color, type.Name);
+        if (color == null || ExcelTypeMetadata.ParseColor(color) != null)
+            return;
+
+        diagnostics.Add(DiagnosticInfo.Create(
+            ExcelGenDiagnostics.InvalidColor,
+            GetLocation(type, target),
+            color,
+            target is IPropertySymbol ? $"{type.Name}.{target.Name}" : type.Name));
     }
 
     private static bool ValidateFontSize(INamedTypeSymbol type, ICollection<DiagnosticInfo> diagnostics)

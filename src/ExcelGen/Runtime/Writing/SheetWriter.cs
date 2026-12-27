@@ -55,7 +55,9 @@ internal sealed class SheetWriter
     private CellStyle _sheetStyle = CellStyle.Default;
     private int _sheetStyleIndex;
     private string? _headerFill;
+    private string? _headerTextColor;
     private int _lastHeaderColumn;
+    private int _lastFilledColumn;
     private bool _autoSize;
     private bool _freezeHeader;
     private int _firstFilterColumn;
@@ -116,6 +118,18 @@ internal sealed class SheetWriter
         EnsureNotStarted();
         _headerFill = argb;
         _lastHeaderColumn = lastColumn;
+    }
+
+    public void SetHeaderTextColor(string argb)
+    {
+        EnsureNotStarted();
+        _headerTextColor = argb;
+    }
+
+    public void SetColumnFill(int column, string argb)
+    {
+        ConfigureColumn(column).Fill = argb;
+        _lastFilledColumn = Math.Max(_lastFilledColumn, column);
     }
 
     public void EnableAutoSize()
@@ -271,6 +285,15 @@ internal sealed class SheetWriter
     }
 
     /// <summary>
+    /// Writes the empty cells at the end of a row that have a background color, also when the row has no values.
+    /// </summary>
+    public void CompleteRow(int row)
+    {
+        if (_lastFilledColumn > 0 && (row != _row || _lastColumn < _lastFilledColumn))
+            _writer.Write(BeginCell(row, _lastFilledColumn).Data.Empty);
+    }
+
+    /// <summary>
     /// Finishes the worksheet. No cells can be written afterwards.
     /// </summary>
     public void Complete()
@@ -305,7 +328,7 @@ internal sealed class SheetWriter
         _hasStarted = true;
         _sheetStyleIndex = _styles.GetIndex(_sheetStyle);
         foreach (var column in _columns)
-            column?.ResolveStyles(_sheetStyle, _headerFill, _styles);
+            column?.ResolveStyles(_sheetStyle, _headerFill, _headerTextColor, _styles);
 
         if (_autoSize && _measured == null)
         {
@@ -439,10 +462,10 @@ internal sealed class SheetWriter
             throw new InvalidOperationException("Cells must be written from left to right.");
 
         var target = GetColumn(column);
-        if (column - _lastColumn <= MaximumFilledGap)
+        if (column - _lastColumn <= MaximumFilledGap || _lastFilledColumn > 0)
         {
             for (var skipped = _lastColumn + 1; skipped < column; skipped++)
-                _writer.Write(CellStart.Get(_columns[skipped]?.Style ?? _sheetStyleIndex).Empty);
+                _writer.Write((_columns[skipped]?.Data ?? CellStart.Get(_sheetStyleIndex)).Empty);
         }
         else
         {
@@ -546,7 +569,7 @@ internal sealed class SheetWriter
         var column = new SheetColumn();
         _columns[index] = column;
         if (_hasStarted)
-            column.ResolveStyles(_sheetStyle, _headerFill, _styles);
+            column.ResolveStyles(_sheetStyle, _headerFill, _headerTextColor, _styles);
         return column;
     }
 

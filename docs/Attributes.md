@@ -24,7 +24,8 @@ FreezeHeader | Supported | Keep the header row visible while scrolling
 AutoFilter | Supported | Add buttons to the header row to filter and sort the rows. `AutoSizeColumns` leaves room for them
 FontName | Supported | Set the worksheet font name when explicitly configured
 FontSize | Supported | Set a positive worksheet font size when explicitly configured
-HeaderBackgroundColor | Supported | Set the header background using `#RRGGBB`
+HeaderBackgroundColor | Supported | Set the header background using `#RRGGBB`; see [Colors](#colors)
+HeaderTextColor | Supported | Set the header text color using `#RRGGBB`; see [Colors](#colors)
 AllowOrderGaps | Supported | Suppress warnings for gaps in column order
 WrapText | Supported | Set default wrap behavior for every worksheet cell; accepts `None` or `Wrap`
 
@@ -50,6 +51,8 @@ Order | Supported | Positive, one-based explicit column position; omit it for im
 IsHidden | Supported | Hide or explicitly show the entire generated column
 HorizontalAlignment | Supported | Set horizontal alignment for the entire generated column
 VerticalAlignment | Supported | Set vertical alignment for the entire generated column
+TextColor | Supported | Set the text color of the cells below the header using `#RRGGBB`; see [Colors](#colors)
+BackgroundColor | Supported | Set the background of the cells below the header using `#RRGGBB`; see [Colors](#colors)
 IsLink | Supported | Set to `false` to write a `Uri` as text instead of a [clickable link](#links)
 BooleanStyle | Supported | Show a `bool` as `TrueFalse` (default), `Number` or `Checkbox`; see [Booleans](#booleans)
 TrueText, FalseText | Supported | Show a `bool` as your own texts; see [Booleans](#booleans)
@@ -112,6 +115,26 @@ public bool IsShipped { get; set; }
 - Checkboxes need a recent version of Excel, such as Microsoft 365. The cells still contain TRUE or FALSE, which is what other programs show.
 - Set both texts. An empty text gives an empty cell, for example `TrueText = "✓", FalseText = ""`.
 - `null` always gives an empty cell.
+
+### Colors
+
+Colors are texts in the form `#RRGGBB`. `ExcelColors` has a few common ones.
+
+```csharp
+[ExcelClass(HeaderBackgroundColor = "#1F4E79", HeaderTextColor = ExcelColors.White)]
+public class Order
+{
+    [ExcelColumn(TextColor = ExcelColors.Red)]
+    public decimal Discount { get; set; }
+
+    [ExcelColumn(BackgroundColor = "#FFF2CC")]
+    public string? Notes { get; set; }
+}
+```
+
+- Column colors do not change the header, and stop at the last row.
+- Cells without a value get the background color too.
+- [Links](#links) are blue, unless their column has a `TextColor`.
 
 ### Links
 

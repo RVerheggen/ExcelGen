@@ -63,7 +63,7 @@ internal static class ExcelMapperEmitter
         // The runtime writes cells straight to the file format, so all settings must come before the first cell.
         AddFontStatement(model, statements);
         AddWorksheetWrapStatement(model, statements);
-        AddHeaderColorStatement(model, statements);
+        AddHeaderColorStatements(model, statements);
         AddAutoSizeStatement(model, statements);
         AddHeaderRowStatements(model, statements);
         statements.Add(ParseStatement("ApplyColumnStyles(ws);"));
@@ -94,8 +94,14 @@ internal static class ExcelMapperEmitter
         statements.Add(ParseStatement($"ExcelGenRuntime.SetDefaultFont(ws, {fontLiteral}, {sizeLiteral});"));
     }
 
-    private static void AddHeaderColorStatement(ExcelModel model, ICollection<StatementSyntax> statements)
+    private static void AddHeaderColorStatements(ExcelModel model, ICollection<StatementSyntax> statements)
     {
+        if (model.HeaderTextColor is { } textColor)
+        {
+            statements.Add(ParseStatement(
+                $"ExcelGenRuntime.SetHeaderTextColor(ws, {textColor.R}, {textColor.G}, {textColor.B});"));
+        }
+
         if (model.HeaderColor is not { } color || model.Columns.Count == 0)
             return;
 
@@ -179,6 +185,9 @@ internal static class ExcelMapperEmitter
             statements.Add(ParseStatement($"ExcelGenRuntime.{method}(ws, rowIndex, {column.ExcelIndex}, {value});"));
         }
 
+        if (model.Columns.Any(static column => column.BackgroundColor != null))
+            statements.Add(ParseStatement("ExcelGenRuntime.CompleteRow(ws, rowIndex);"));
+
         return GeneratorHelpers.VoidMethod(
             "WriteRow",
             statements,
@@ -256,6 +265,18 @@ internal static class ExcelMapperEmitter
             };
             if (reserveWidth != null)
                 statements.Add(ParseStatement($"ExcelGenRuntime.{reserveWidth};"));
+
+            if (column.TextColor is { } textColor)
+            {
+                statements.Add(ParseStatement(
+                    $"ExcelGenRuntime.SetColumnTextColor(ws, {column.ExcelIndex}, {textColor.R}, {textColor.G}, {textColor.B});"));
+            }
+
+            if (column.BackgroundColor is { } color)
+            {
+                statements.Add(ParseStatement(
+                    $"ExcelGenRuntime.SetColumnBackgroundColor(ws, {column.ExcelIndex}, {color.R}, {color.G}, {color.B});"));
+            }
 
             AddColumnAlignmentStatements(column, statements);
 

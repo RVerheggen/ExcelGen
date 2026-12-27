@@ -14,6 +14,7 @@ internal sealed record ExcelModel(
     double? FontSize,
     int? WrapText,
     (byte R, byte G, byte B)? HeaderColor,
+    (byte R, byte G, byte B)? HeaderTextColor,
     bool AutoSizeColumns,
     bool FreezeHeader,
     bool AutoFilter,
@@ -31,7 +32,8 @@ internal sealed record ExcelModel(
                 ? fontSize
                 : null,
             ExcelTypeMetadata.GetClassEnumArgument(type, "WrapText"),
-            ExcelTypeMetadata.GetHeaderColor(type),
+            ExcelTypeMetadata.ParseColor(ExcelTypeMetadata.GetClassArgument(type, "HeaderBackgroundColor")),
+            ExcelTypeMetadata.ParseColor(ExcelTypeMetadata.GetClassArgument(type, "HeaderTextColor")),
             IsEnabled(type, "AutoSizeColumns"),
             IsEnabled(type, "FreezeHeader"),
             IsEnabled(type, "AutoFilter"),
@@ -53,6 +55,8 @@ internal sealed record ExcelModel(
             ExcelTypeMetadata.GetColumnEnumArgument(column.Property, "HorizontalAlignment"),
             ExcelTypeMetadata.GetColumnEnumArgument(column.Property, "VerticalAlignment"),
             ExcelTypeMetadata.GetColumnEnumArgument(column.Property, "WrapText"),
+            ExcelTypeMetadata.ParseColor(ExcelTypeMetadata.GetColumnArgument(column.Property, "TextColor")),
+            ExcelTypeMetadata.ParseColor(ExcelTypeMetadata.GetColumnArgument(column.Property, "BackgroundColor")),
             ExcelTypeMetadata.TryGetNullableUnderlyingType(column.Property.Type, out _),
             ExcelTypeMetadata.IsUri(column.Property.Type)
                 ? !bool.TryParse(ExcelTypeMetadata.GetColumnArgument(column.Property, "IsLink"), out var isLink) || isLink
