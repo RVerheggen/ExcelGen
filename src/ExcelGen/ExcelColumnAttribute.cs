@@ -51,10 +51,10 @@ public sealed class ExcelColumnAttribute : Attribute
         = ExcelVerticalAlignment.Bottom;
 
     /// <summary>
-    /// Wrap-text behavior for every cell in the generated Excel column.
-    /// Defaults to inheriting the worksheet-level setting.
+    /// Whether long text continues on the next line, for every cell in the column. Leave it out to follow the
+    /// setting of the class, or set it to false to never wrap.
     /// </summary>
-    public ExcelWrapText WrapText { get; set; } = ExcelWrapText.Inherit;
+    public bool WrapText { get; set; }
 
     /// <summary>
     /// Text color of the cells below the header, as hex string. Can use constants from <see cref="ExcelColors"/>.
@@ -67,7 +67,7 @@ public sealed class ExcelColumnAttribute : Attribute
     public string? BackgroundColor { get; set; }
 
     /// <summary>
-    /// Whether the web or email address of a <see cref="Uri"/> can be clicked. Has no effect on other types.
+    /// Whether the web or email address of a <see cref="Uri"/> can be clicked. Only for properties of that type.
     /// </summary>
     public bool IsLink { get; set; } = true;
 

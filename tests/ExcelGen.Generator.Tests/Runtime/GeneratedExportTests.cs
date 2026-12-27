@@ -372,6 +372,51 @@ public sealed class GeneratedExportTests
         Assert.True(file.Worksheet(1).Column(2).Width > file.Worksheet(1).Column(1).Width + 3);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("?")]
+    public void Identifiers_characters_and_unsigned_numbers_are_supported(string nullable)
+    {
+        using var file = Export($$"""
+            [ExcelClass(AutoSizeColumns = true)] public class Row
+            {
+                [ExcelColumn(Total = ExcelTotal.Count)] public Guid{{nullable}} Id { get; set; }
+                [ExcelColumn] public char{{nullable}} Letter { get; set; }
+                [ExcelColumn(Total = ExcelTotal.Sum)] public uint{{nullable}} A { get; set; }
+                [ExcelColumn] public ushort{{nullable}} B { get; set; }
+                [ExcelColumn(Format = "0.0")] public ulong{{nullable}} C { get; set; }
+                [ExcelColumn] public sbyte{{nullable}} D { get; set; }
+            }
+            """, """
+            new[] { new Row { Id = new Guid("11111111-2222-3333-4444-aabbccddeeff"), Letter = '&', A = uint.MaxValue, B = 7, C = 123456789012345, D = -7 }, new Row() }.ToExcel()
+            """);
+
+        var sheet = file.Worksheet(1);
+        Assert.Equal("11111111-2222-3333-4444-aabbccddeeff", sheet.Cell(2, 1).Value);
+        Assert.Equal("&", sheet.Cell(2, 2).Value);
+        Assert.Equal([uint.MaxValue, 7, 123456789012345, -7], Enumerable.Range(3, 4).Select(column => sheet.Cell(2, column).Value.GetNumber()));
+        Assert.True(sheet.Cell(3, 2).IsEmpty());
+        Assert.Equal(nullable.Length > 0, sheet.Cell(3, 1).IsEmpty());
+        Assert.Equal(nullable.Length > 0, sheet.Cell(3, 5).IsEmpty());
+        Assert.Equal(nullable.Length > 0 ? 1 : 2, sheet.Cell(4, 1).CachedValue);
+        Assert.InRange(sheet.Column(1).Width, 33, 45);
+    }
+
+    [Fact]
+    public void Wrap_text_of_a_column_goes_before_that_of_the_class()
+    {
+        using var file = Export("""
+            [ExcelClass(WrapText = true)] public class Row
+            {
+                [ExcelColumn] public string A { get; set; } = "a";
+                [ExcelColumn(WrapText = false)] public string B { get; set; } = "b";
+                [ExcelColumn(WrapText = true)] public string C { get; set; } = "c";
+            }
+            """, "new[] { new Row() }.ToExcel()");
+
+        Assert.Equal([true, false, true], Enumerable.Range(1, 3).Select(column => file.Worksheet(1).Cell(2, column).Style.Alignment.WrapText));
+    }
+
     [Fact]
     public void Missing_dates_and_times_give_empty_cells()
     {
@@ -534,7 +579,7 @@ public sealed class GeneratedExportTests
                 {
                     [ExcelColumn] public string Name { get; set; }
                     [ExcelColumn] public Kind? Kind { get; set; }
-                    [ExcelColumn] public char Unsupported { get; set; }
+                    [ExcelColumn] public System.Version Unsupported { get; set; }
                 }
             }
             """, LanguageVersion.CSharp7_3);

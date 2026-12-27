@@ -18,10 +18,9 @@ internal static class ExcelGenValidator
         ICollection<DiagnosticInfo> diagnostics)
     {
         var isValid = ValidateModelType(type, diagnostics);
-        ValidateColor(type, type, ExcelTypeMetadata.GetClassArgument(type, "HeaderBackgroundColor"), diagnostics);
-        ValidateColor(type, type, ExcelTypeMetadata.GetClassArgument(type, "HeaderTextColor"), diagnostics);
+        isValid &= ValidateColor(type, type, ExcelTypeMetadata.GetClassArgument(type, "HeaderBackgroundColor"), diagnostics);
+        isValid &= ValidateColor(type, type, ExcelTypeMetadata.GetClassArgument(type, "HeaderTextColor"), diagnostics);
         isValid &= ValidateFontSize(type, diagnostics);
-        isValid &= ValidateClassFormatting(type, diagnostics);
 
         isValid &= ValidateConditionalStyles(type, type, diagnostics);
         foreach (var property in ExcelTypeMetadata.GetVisibleProperties(type))
@@ -40,8 +39,8 @@ internal static class ExcelGenValidator
         ValidatePropertyTypes(type, properties, diagnostics);
         foreach (var property in properties)
         {
-            ValidateColor(type, property, ExcelTypeMetadata.GetColumnArgument(property, "TextColor"), diagnostics);
-            ValidateColor(type, property, ExcelTypeMetadata.GetColumnArgument(property, "BackgroundColor"), diagnostics);
+            isValid &= ValidateColor(type, property, ExcelTypeMetadata.GetColumnArgument(property, "TextColor"), diagnostics);
+            isValid &= ValidateColor(type, property, ExcelTypeMetadata.GetColumnArgument(property, "BackgroundColor"), diagnostics);
         }
 
         isValid &= ValidateNullableFormatting(type, properties, diagnostics);
@@ -51,6 +50,7 @@ internal static class ExcelGenValidator
         isValid &= ValidateColumnFormatting(type, properties, diagnostics);
         isValid &= ValidateNumberFormats(type, properties, diagnostics);
         isValid &= ValidateBooleanSettings(type, properties, diagnostics);
+        isValid &= ValidateLinkSettings(type, properties, diagnostics);
         isValid &= ValidateTotals(type, properties, diagnostics);
         ValidateOrderGaps(type, properties, diagnostics);
         return isValid;
@@ -112,8 +112,8 @@ internal static class ExcelGenValidator
         var isValid = true;
         foreach (var attribute in ExcelConditionalStyle.GetAttributes(target))
         {
-            ValidateColor(type, target, ExcelTypeMetadata.GetNamedArgument(attribute, "TextColor"), diagnostics);
-            ValidateColor(type, target, ExcelTypeMetadata.GetNamedArgument(attribute, "BackgroundColor"), diagnostics);
+            isValid &= ValidateColor(type, target, ExcelTypeMetadata.GetNamedArgument(attribute, "TextColor"), diagnostics);
+            isValid &= ValidateColor(type, target, ExcelTypeMetadata.GetNamedArgument(attribute, "BackgroundColor"), diagnostics);
             if (ExcelConditionalStyle.GetProblem(type, target, attribute) is not { } problem)
                 continue;
 
@@ -132,20 +132,21 @@ internal static class ExcelGenValidator
     private static string GetName(INamedTypeSymbol type, ISymbol target) =>
         target is IPropertySymbol ? $"{type.Name}.{target.Name}" : type.Name;
 
-    private static void ValidateColor(
+    private static bool ValidateColor(
         INamedTypeSymbol type,
         ISymbol target,
         string? color,
         ICollection<DiagnosticInfo> diagnostics)
     {
         if (color == null || ExcelTypeMetadata.ParseColor(color) != null)
-            return;
+            return true;
 
         diagnostics.Add(DiagnosticInfo.Create(
             ExcelGenDiagnostics.InvalidColor,
             GetLocation(type, target),
             color,
             GetName(type, target)));
+        return false;
     }
 
     private static bool ValidateFontSize(INamedTypeSymbol type, ICollection<DiagnosticInfo> diagnostics)
@@ -157,16 +158,6 @@ internal static class ExcelGenValidator
             return true;
 
         Report(diagnostics, ExcelGenDiagnostics.InvalidFontSize, type, type.Name, value);
-        return false;
-    }
-
-    private static bool ValidateClassFormatting(INamedTypeSymbol type, ICollection<DiagnosticInfo> diagnostics)
-    {
-        var wrapText = ExcelTypeMetadata.GetClassEnumArgument(type, "WrapText");
-        if (wrapText is null or 0 or 1)
-            return true;
-
-        ReportInvalidFormattingValue(diagnostics, type, type, "WrapText", wrapText.Value);
         return false;
     }
 
@@ -337,14 +328,6 @@ internal static class ExcelGenValidator
             isValid &= ValidateFormattingValue(
                 type,
                 property,
-                "WrapText",
-                ExcelTypeMetadata.GetColumnEnumArgument(property, "WrapText"),
-                -1,
-                1,
-                diagnostics);
-            isValid &= ValidateFormattingValue(
-                type,
-                property,
                 "BooleanStyle",
                 ExcelTypeMetadata.GetColumnEnumArgument(property, "BooleanStyle"),
                 0,
@@ -486,6 +469,28 @@ internal static class ExcelGenValidator
         return hasTrueText == hasFalseText
             ? null
             : "TrueText and FalseText must both be set; use an empty text for an empty cell";
+    }
+
+    private static bool ValidateLinkSettings(
+        INamedTypeSymbol type,
+        IEnumerable<IPropertySymbol> properties,
+        ICollection<DiagnosticInfo> diagnostics)
+    {
+        var isValid = true;
+        foreach (var property in properties)
+        {
+            if (ExcelTypeMetadata.GetColumnArgument(property, "IsLink") == null || ExcelTypeMetadata.IsUri(property.Type))
+                continue;
+
+            diagnostics.Add(DiagnosticInfo.Create(
+                ExcelGenDiagnostics.InvalidLinkSetting,
+                GetLocation(type, property),
+                property.Name,
+                type.Name));
+            isValid = false;
+        }
+
+        return isValid;
     }
 
     private static bool ValidateTotals(

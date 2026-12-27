@@ -7,7 +7,7 @@ ExcelGen reports configuration problems during source generation.
 ID | Severity | Meaning
 ---|----------|--------
 EXCELGEN001 | Warning | An `[ExcelClass]` type has no public, readable instance properties annotated with `[ExcelColumn]`
-EXCELGEN002 | Warning | A color setting, such as `HeaderBackgroundColor` or `TextColor`, is not a valid `#RRGGBB` value
+EXCELGEN002 | Error | A color setting, such as `HeaderBackgroundColor` or `TextColor`, is not a valid `#RRGGBB` value
 EXCELGEN003 | Warning | An annotated property type is not supported
 EXCELGEN004 | Error | Two annotated properties resolve to the same column name, ignoring case
 EXCELGEN005 | Error | Two annotated properties use the same explicit order
@@ -21,11 +21,12 @@ EXCELGEN012 | Warning | An explicitly assigned number format is empty or whitesp
 EXCELGEN013 | Error | `[ExcelColumn]` is applied to a static property, indexer, non-public property, or property without a public getter
 EXCELGEN014 | Error | `[ExcelClass]` is applied to a static, generic, nested, or non-public type
 EXCELGEN015 | Error | Multiple annotated types have the same simple name, ignoring case, and would produce colliding generated names
-EXCELGEN016 | Error | A wrap-text, alignment or `BooleanStyle` property has an unsupported enum value, including class-level `ExcelWrapText.Inherit`
+EXCELGEN016 | Error | An alignment or `BooleanStyle` property has an unsupported enum value
 EXCELGEN017 | Error | A number format has an unclosed quote or bracket, or ends with `\`, `_` or `*`, so Excel cannot open the file
 EXCELGEN018 | Error | `BooleanStyle`, `TrueText` or `FalseText` is used on a property that is not a `bool`, only one of the texts is set, or the texts are combined with another `BooleanStyle`
 EXCELGEN019 | Error | `[ExcelStyleWhen]` names a property that does not exist or is not a public `bool`, sets no style, or is used on a property without `[ExcelColumn]`
 EXCELGEN020 | Error | `Total` does not work for the type of the property, such as the sum of a text
+EXCELGEN021 | Error | `IsLink` is set on a property that is not a `Uri`
 
 Nullable numeric, date and time types support number formats. Unsupported nullable property types receive `EXCELGEN003` instead of an additional `EXCELGEN007`.
 

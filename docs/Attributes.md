@@ -28,7 +28,7 @@ HeaderBackgroundColor | Supported | Set the header background using `#RRGGBB`; s
 HeaderTextColor | Supported | Set the header text color using `#RRGGBB`; see [Colors](#colors)
 TotalLabel | Supported | Text in the first visible column of the totals row, "Total" by default; see [Totals](#totals)
 AllowOrderGaps | Supported | Suppress warnings for gaps in column order
-WrapText | Supported | Set default wrap behavior for every worksheet cell; accepts `None` or `Wrap`
+WrapText | Supported | Set to `true` to continue long text on the next line, in every cell
 
 ---
 
@@ -58,15 +58,16 @@ IsLink | Supported | Set to `false` to write a `Uri` as text instead of a [click
 BooleanStyle | Supported | Show a `bool` as `TrueFalse` (default), `Number` or `Checkbox`; see [Booleans](#booleans)
 TrueText, FalseText | Supported | Show a `bool` as your own texts; see [Booleans](#booleans)
 Total | Supported | Show the `Sum`, `Average`, `Count`, `Min` or `Max` below the data; see [Totals](#totals)
-WrapText | Supported | Override class-level wrapping with `None` or `Wrap`; defaults to `Inherit`
+WrapText | Supported | Set to `true` or `false` to differ from the class; leave it out to follow the class
 
 ### Supported property types
 
 Type | In Excel
 -----|---------
-`string` | Text
+`string`, `char` | Text
+`Guid` | Text, such as `6f9619ff-8b86-d011-b42d-00c04fc964ff`
 `bool` | TRUE or FALSE, or [another style](#booleans)
-`byte`, `short`, `int`, `long`, `float`, `double`, `decimal` | Number
+`byte`, `short`, `int`, `long` and their unsigned or signed versions, `float`, `double`, `decimal` | Number. Excel keeps 15 digits
 `DateTime` | Date, or date and time when the value has a time
 `DateTimeOffset` | Its own date and time, without the offset: `14:00 +02:00` shows as `14:00`
 `DateOnly` | Date
@@ -226,7 +227,7 @@ Columns declared on base classes are included, also when the base class lives in
 
 ### Formatting scope and precedence
 
-Class-level `WrapText` is the worksheet default and applies to headers, data, and cells added later. Column-level wrapping and alignment apply to the entire generated column, including its header and future cells. Number formats apply to the whole column except its header. `ExcelWrapText.Inherit` leaves the worksheet setting unchanged, while an explicit `ExcelWrapText.None` or `ExcelWrapText.Wrap` overrides it for that column.
+Class-level `WrapText` is the worksheet default and applies to headers, data, and cells added later. Column-level wrapping and alignment apply to the entire generated column, including its header and future cells. Number formats apply to the whole column except its header. A column without its own `WrapText` follows the class, and `WrapText = false` switches it off for that column.
 
 An explicit `Width` always wins over `AutoSizeColumns`, and hidden columns keep their width for when they are shown again.
 
@@ -249,6 +250,5 @@ Widths are estimated from built-in character widths, because the exact rendering
 - Without a sheet name, `ToExcel()` uses the class name, shortened to the 31 characters that Excel allows.
 - Assigning zero or a negative `Order` explicitly is invalid. To use implicit ordering, omit `Order` instead of assigning `0` or `-1`.
 - Explicit `Width` and `FontSize` values must be greater than zero. The largest `FontSize` is 409.
-- `ExcelWrapText.Inherit` is valid only on `ExcelColumnAttribute`; using it on `ExcelClassAttribute` is invalid.
-- Invalid casted wrap-text, alignment or `BooleanStyle` enum values produce `EXCELGEN016`.
+- Invalid casted alignment or `BooleanStyle` enum values produce `EXCELGEN016`.
 - Generic, nested, static, and non-public `[ExcelClass]` types are not supported.

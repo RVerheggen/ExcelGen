@@ -152,7 +152,7 @@ internal static class ExcelMapperEmitter
         if (model.WrapText is { } wrapText)
         {
             statements.Add(ParseStatement(
-                $"ExcelGenRuntime.SetWorksheetWrapText(ws, {GetWrapTextExpression(wrapText)});"));
+                $"ExcelGenRuntime.SetWorksheetWrapText(ws, {GetBooleanLiteral(wrapText)});"));
         }
     }
 
@@ -218,6 +218,8 @@ internal static class ExcelMapperEmitter
             {
                 { Enum: not null } => $"GetEnumName({property})",
                 { IsSupportedType: false } => $"(object{nullable}){property}",
+                // Excel keeps 15 digits, but a decimal does not lose any while writing.
+                { IsUnsignedLong: true } => $"(decimal{(column.IsNullable ? "?" : string.Empty)}){property}",
                 { IsLink: false } => $"{property}?.OriginalString",
                 { Boolean: { TrueText: { } trueText, FalseText: { } falseText } } =>
                     ConvertBoolean(column, property, GetCellText(trueText, nullable), GetCellText(falseText, nullable), "null"),
@@ -353,7 +355,7 @@ internal static class ExcelMapperEmitter
             {
                 statements.Add(ParseStatement(
                     $"ExcelGenRuntime.AddColumnStyle(ws, {column.ExcelIndex}, {GetArgbLiteral(style.TextColor)}, " +
-                    $"{GetArgbLiteral(style.BackgroundColor)}, {(style.IsBold ? "true" : "false")});"));
+                    $"{GetArgbLiteral(style.BackgroundColor)}, {GetBooleanLiteral(style.IsBold)});"));
             }
 
             if (column.Total != ExcelTotal.None)
@@ -361,11 +363,10 @@ internal static class ExcelMapperEmitter
 
             AddColumnAlignmentStatements(column, statements);
 
-            if (column.WrapText is { } wrapText and not -1)
+            if (column.WrapText is { } wrapText)
             {
                 statements.Add(ParseStatement(
-                    $"ExcelGenRuntime.SetColumnWrapText(ws, {column.ExcelIndex}, " +
-                    $"{GetWrapTextExpression(wrapText)});"));
+                    $"ExcelGenRuntime.SetColumnWrapText(ws, {column.ExcelIndex}, {GetBooleanLiteral(wrapText)});"));
             }
         }
 
@@ -403,7 +404,7 @@ internal static class ExcelMapperEmitter
             {
                 statements.Add(ParseStatement(
                     $"ExcelGenRuntime.SetColumnHidden(ws, {column.ExcelIndex}, " +
-                    $"{isHidden.ToString().ToLowerInvariant()});"));
+                    $"{GetBooleanLiteral(isHidden)});"));
             }
         }
 
@@ -426,16 +427,10 @@ internal static class ExcelMapperEmitter
             $"switch (({model.UnderlyingType})value.Value) {{ {cases} default: return value.Value.ToString(); }} }}")!;
     }
 
+    private static string GetBooleanLiteral(bool value) => value ? "true" : "false";
+
     private static string GetArgbLiteral((byte R, byte G, byte B)? color) =>
         color is { } value ? FormattableString.Invariant($"\"FF{value.R:X2}{value.G:X2}{value.B:X2}\"") : "null";
-
-    private static string GetWrapTextExpression(int value) => value switch
-    {
-        -1 => "ExcelWrapText.Inherit",
-        0 => "ExcelWrapText.None",
-        1 => "ExcelWrapText.Wrap",
-        _ => throw new InvalidOperationException("Wrap-text value was not validated")
-    };
 
     private static string GetHorizontalAlignmentExpression(int value) => value switch
     {

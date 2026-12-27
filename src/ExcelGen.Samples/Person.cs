@@ -7,7 +7,7 @@ namespace ExcelGen.Samples;
     FontSize = 13,
     HeaderBackgroundColor = ExcelColors.Cyan,
     AllowOrderGaps = true,
-    WrapText = ExcelWrapText.Wrap)]
+    WrapText = true)]
 public class Person
 {
     [ExcelColumn(
@@ -16,7 +16,7 @@ public class Person
         Order = 1,
         HorizontalAlignment = ExcelHorizontalAlignment.Left,
         VerticalAlignment = ExcelVerticalAlignment.Center,
-        WrapText = ExcelWrapText.None)]
+        WrapText = false)]
     public required string Name { get; set; }
 
     [ExcelColumn(Format = "dd-MM-yyyy")]

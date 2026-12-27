@@ -6,7 +6,7 @@
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
 EXCELGEN001 | ExcelGen | Warning | [ExcelClass] type has no public readable annotated properties
-EXCELGEN002 | ExcelGen | Warning | Invalid color value (expected #RRGGBB)
+EXCELGEN002 | ExcelGen | Error | Invalid color value (expected #RRGGBB)
 EXCELGEN003 | ExcelGen | Warning | Property type is not supported for Excel export
 EXCELGEN004 | ExcelGen | Error | Duplicate Excel column names detected
 EXCELGEN005 | ExcelGen | Error | Duplicate Excel column order
@@ -25,3 +25,4 @@ EXCELGEN017 | ExcelGen | Error | Excel cannot read the number format
 EXCELGEN018 | ExcelGen | Error | Boolean settings are incomplete, conflicting or on another type
 EXCELGEN019 | ExcelGen | Error | Conditional style has no usable condition or sets nothing
 EXCELGEN020 | ExcelGen | Error | Total does not work for the property type
+EXCELGEN021 | ExcelGen | Error | IsLink is set on a property that is not a Uri
