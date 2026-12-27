@@ -142,7 +142,7 @@ public class Order
 
 ```csharp
 [ExcelClass]
-[ExcelStyleWhen(nameof(Order.IsCancelled), TextColor = "#808080")]
+[ExcelStyleWhen(nameof(IsCancelled), TextColor = "#808080")]
 public class Order
 {
     [ExcelColumn]
@@ -160,7 +160,6 @@ public class Order
 - The condition is a public `bool` property of the class or its base classes. It does not need to be a column.
 - You can set `TextColor`, `BackgroundColor` and `Bold`. What you leave out keeps the normal style of the column.
 - Only the first style that applies is used. Those of a column go before those of the class.
-- Above the class, C# needs the class name: `nameof(Order.IsCancelled)`.
 - The style is decided during the export. It does not change when someone edits the file in Excel.
 
 For negative numbers, a number format is often enough: `[ExcelColumn(Format = "0.00;[Red]-0.00")]`.
