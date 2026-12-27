@@ -18,6 +18,7 @@ internal sealed record ExcelColumnModel(
     int? WrapText,
     (byte R, byte G, byte B)? TextColor,
     (byte R, byte G, byte B)? BackgroundColor,
+    EquatableArray<ExcelConditionalStyle> Styles,
     bool IsNullable,
     bool? IsLink,
     ExcelBooleanModel? Boolean,

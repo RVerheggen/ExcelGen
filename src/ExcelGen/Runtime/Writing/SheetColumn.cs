@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace ExcelGen.Runtime.Writing;
 
@@ -18,6 +19,9 @@ internal sealed class SheetColumn
     public const string TimeOfDaySample = "00:00:00";
     public const string ElapsedTimeSample = "000:00:00";
 
+    // The column itself followed by its other styles, or null when it has only one. All of them share this list.
+    private List<SheetColumn>? _variants;
+    private int _variantIndex;
     private CellStart? _timeOfDay;
     private CellStart? _link;
     private CellStart? _checkbox;
@@ -31,6 +35,7 @@ internal sealed class SheetColumn
     public bool? Wrap { get; set; }
     public string? TextColor { get; set; }
     public string? Fill { get; set; }
+    public bool IsBold { get; private set; }
     public double? Width { get; set; }
     public bool IsHidden { get; set; }
 
@@ -51,11 +56,46 @@ internal sealed class SheetColumn
     /// <summary>The width in pixels that fits the measured cells, or zero when nothing was measured.</summary>
     public double WidestPixels { get; set; }
 
+    public void AddVariant(string? textColor, string? fill, bool isBold)
+    {
+        _variants ??= [this];
+        _variants.Add(new SheetColumn
+        {
+            _variants = _variants,
+            _variantIndex = _variants.Count,
+            TextColor = textColor,
+            Fill = fill,
+            IsBold = isBold
+        });
+    }
+
+    public SheetColumn GetVariant(int index)
+    {
+        if (index == _variantIndex)
+            return this;
+
+        return _variants != null && (uint)index < (uint)_variants.Count
+            ? _variants[index]
+            : throw new ArgumentOutOfRangeException(nameof(index), index, "The column has no style with this number.");
+    }
+
+    /// <summary>Returns the column itself, with room for the cells in all of its styles.</summary>
+    public SheetColumn CombineVariants()
+    {
+        if (_variants == null)
+            return this;
+
+        var column = _variants[0];
+        foreach (var variant in _variants)
+            column.AddWidth(variant.WidestPixels);
+        return column;
+    }
+
     public void ResolveStyles(CellStyle sheetStyle, string? headerFill, string? headerTextColor, StyleTable styles)
     {
         var style = GetStyle(sheetStyle);
         Font = style.Font;
-        Style = styles.GetIndex(style with { Font = style.Font with { Color = null }, Fill = null });
+        Style = styles.GetIndex(style with { Font = style.Font with { Color = null, Bold = false }, Fill = null });
         // The number format is meant for data; one with a text section could alter or hide the header.
         Header = CellStart.Get(styles.GetIndex(style with
         {
@@ -67,6 +107,24 @@ internal sealed class SheetColumn
         Date = GetDefaultFormat(style, ShortDateFormat, styles);
         DateTime = GetDefaultFormat(style, ShortDateTimeFormat, styles);
         Time = GetDefaultFormat(style, ElapsedTimeFormat, styles);
+
+        for (var index = 1; _variantIndex == 0 && index < _variants?.Count; index++)
+        {
+            var variant = _variants[index];
+            variant.CopyUnsetSettings(this);
+            variant.ResolveStyles(sheetStyle, headerFill, headerTextColor, styles);
+        }
+    }
+
+    private void CopyUnsetSettings(SheetColumn column)
+    {
+        Format = column.Format;
+        Horizontal = column.Horizontal;
+        Vertical = column.Vertical;
+        Wrap = column.Wrap;
+        Width = column.Width;
+        TextColor ??= column.TextColor;
+        Fill ??= column.Fill;
     }
 
     // Few columns need this one, so other columns do not pay for it.
@@ -116,7 +174,7 @@ internal sealed class SheetColumn
 
     private CellStyle GetStyle(CellStyle sheetStyle) => sheetStyle with
     {
-        Font = sheetStyle.Font with { Color = TextColor },
+        Font = sheetStyle.Font with { Color = TextColor, Bold = IsBold },
         Fill = Fill,
         Format = Format,
         Horizontal = Horizontal,

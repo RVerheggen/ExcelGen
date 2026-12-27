@@ -24,6 +24,7 @@ EXCELGEN015 | Error | Multiple annotated types have the same simple name, ignori
 EXCELGEN016 | Error | A wrap-text, alignment or `BooleanStyle` property has an unsupported enum value, including class-level `ExcelWrapText.Inherit`
 EXCELGEN017 | Error | A number format has an unclosed quote or bracket, or ends with `\`, `_` or `*`, so Excel cannot open the file
 EXCELGEN018 | Error | `BooleanStyle`, `TrueText` or `FalseText` is used on a property that is not a `bool`, only one of the texts is set, or the texts are combined with another `BooleanStyle`
+EXCELGEN019 | Error | `[ExcelStyleWhen]` names a property that does not exist or is not a public `bool`, sets no style, or is used on a property without `[ExcelColumn]`
 
 Nullable numeric, date and time types support number formats. Unsupported nullable property types receive `EXCELGEN003` instead of an additional `EXCELGEN007`.
 

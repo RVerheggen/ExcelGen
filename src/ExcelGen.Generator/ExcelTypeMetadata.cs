@@ -10,11 +10,13 @@ internal static class ExcelTypeMetadata
 {
     public static IPropertySymbol[] GetAnnotatedProperties(INamedTypeSymbol type) =>
         GetVisibleProperties(type)
-            .Where(static property => GetColumnAttribute(property) != null)
+            .Where(IsColumn)
             .ToArray();
 
     public static IPropertySymbol[] GetMappableProperties(INamedTypeSymbol type) =>
         GetAnnotatedProperties(type).Where(IsMappableProperty).ToArray();
+
+    public static bool IsColumn(IPropertySymbol property) => GetColumnAttribute(property) != null;
 
     public static bool IsMappableProperty(IPropertySymbol property) =>
         !property.IsStatic &&
@@ -27,6 +29,9 @@ internal static class ExcelTypeMetadata
 
     public static bool IsExcelColumnAttribute(AttributeData attribute) =>
         IsAttribute(attribute, GeneratorNames.ExcelColumnAttribute);
+
+    public static bool IsExcelStyleWhenAttribute(AttributeData attribute) =>
+        IsAttribute(attribute, GeneratorNames.ExcelStyleWhenAttribute);
 
     public static bool IsDisplayAttribute(AttributeData attribute) =>
         IsAttribute(attribute, GeneratorNames.DisplayAttribute);
@@ -170,7 +175,7 @@ internal static class ExcelTypeMetadata
     /// Lists declared and inherited properties, base types first. An override keeps the position of the
     /// property it overrides, and a member declared with <c>new</c> removes the property it hides.
     /// </summary>
-    private static List<IPropertySymbol> GetVisibleProperties(INamedTypeSymbol type)
+    public static List<IPropertySymbol> GetVisibleProperties(INamedTypeSymbol type)
     {
         var hierarchy = new Stack<INamedTypeSymbol>();
         for (var current = type; current != null; current = current.BaseType)
@@ -239,7 +244,7 @@ internal static class ExcelTypeMetadata
         return null;
     }
 
-    private static string? GetNamedArgument(AttributeData? attribute, string name)
+    public static string? GetNamedArgument(AttributeData? attribute, string name)
     {
         if (attribute == null)
             return null;

@@ -20,6 +20,7 @@ public class PublicNamesTests
                 "ExcelColors",
                 "ExcelColumnAttribute",
                 "ExcelHorizontalAlignment",
+                "ExcelStyleWhenAttribute",
                 "ExcelVerticalAlignment",
                 "ExcelWorkbook",
                 "ExcelWrapText"

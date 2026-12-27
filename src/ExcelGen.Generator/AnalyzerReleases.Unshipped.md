@@ -23,3 +23,4 @@ EXCELGEN015 | ExcelGen | Error | Annotated model types have colliding generated 
 EXCELGEN016 | ExcelGen | Error | Formatting option has an unsupported enum value
 EXCELGEN017 | ExcelGen | Error | Excel cannot read the number format
 EXCELGEN018 | ExcelGen | Error | Boolean settings are incomplete, conflicting or on another type
+EXCELGEN019 | ExcelGen | Error | Conditional style has no usable condition or sets nothing

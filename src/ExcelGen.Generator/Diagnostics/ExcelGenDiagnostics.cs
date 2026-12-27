@@ -152,4 +152,12 @@ internal static class ExcelGenDiagnostics
             Category,
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor InvalidConditionalStyle =
+        new("EXCELGEN019",
+            "Invalid conditional style",
+            "[ExcelStyleWhen] with condition '{0}' on '{1}' cannot be used: {2}",
+            Category,
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
 }

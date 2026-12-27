@@ -132,6 +132,24 @@ internal sealed class SheetWriter
         _lastFilledColumn = Math.Max(_lastFilledColumn, column);
     }
 
+    public void AddColumnStyle(int column, string? textColor, string? fill, bool isBold)
+    {
+        ConfigureColumn(column).AddVariant(textColor, fill, isBold);
+        if (fill != null)
+            _lastFilledColumn = Math.Max(_lastFilledColumn, column);
+    }
+
+    /// <summary>
+    /// Replaces the column by its variant with another style, so that writing cells does not need to know about it.
+    /// </summary>
+    public void UseColumnStyle(int column, int style)
+    {
+        if (!_hasStarted)
+            Start();
+
+        _columns[column] = GetColumn(column).GetVariant(style);
+    }
+
     public void EnableAutoSize()
     {
         EnsureNotStarted();
@@ -304,6 +322,9 @@ internal sealed class SheetWriter
         _isCompleted = true;
         if (_row > 0)
             _writer.Write("</row>");
+        for (var index = 0; index < _columns.Length; index++)
+            _columns[index] = _columns[index]?.CombineVariants();
+
         if (HasOnlyMeasured)
         {
             _writer.SetTarget(_stream);

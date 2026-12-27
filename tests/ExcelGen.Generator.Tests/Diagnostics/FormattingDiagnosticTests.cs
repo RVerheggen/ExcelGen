@@ -325,4 +325,51 @@ public class FormattingDiagnosticTests
         result.HasNoGeneratorDiagnostics();
         result.Compiles();
     }
+
+    [Theory]
+    [InlineData("", "[ExcelColumn, ExcelStyleWhen(\"Missing\", Bold = true)]", "no property with that name")]
+    [InlineData("[ExcelStyleWhen(\"Missing\", Bold = true)]", "[ExcelColumn]", "'Missing' on 'Row'")]
+    [InlineData("", "[ExcelColumn, ExcelStyleWhen(\"Name\", Bold = true)]", "must be a public bool")]
+    [InlineData("", "[ExcelColumn, ExcelStyleWhen(\"IsMaybe\", Bold = true)]", "must be a public bool")]
+    [InlineData("", "[ExcelColumn, ExcelStyleWhen(\"IsHidden\", Bold = true)]", "must be a public bool")]
+    [InlineData("", "[ExcelColumn, ExcelStyleWhen(\"IsStatic\", Bold = true)]", "must be a public bool")]
+    [InlineData("", "[ExcelColumn, ExcelStyleWhen(\"IsSet\")]", "sets no TextColor")]
+    [InlineData("", "[ExcelColumn, ExcelStyleWhen(null!, Bold = true)]", "no property with that name")]
+    public void Reports_conditional_styles_that_cannot_work(string classAttribute, string columnAttributes, string message)
+    {
+        var result = RunConditionalStyle(classAttribute, columnAttributes, string.Empty);
+
+        Assert.Contains(message, result.ErrorDiagnostic("EXCELGEN019").GetMessage(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Reports_a_conditional_style_on_a_property_that_is_not_a_column()
+    {
+        var result = RunConditionalStyle(string.Empty, "[ExcelColumn]", "[ExcelStyleWhen(\"IsSet\", Bold = true)]");
+
+        Assert.Contains("no [ExcelColumn]", result.ErrorDiagnostic("EXCELGEN019").GetMessage(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Reports_an_invalid_color_in_a_conditional_style()
+    {
+        var result = RunConditionalStyle(string.Empty, "[ExcelColumn, ExcelStyleWhen(\"IsSet\", TextColor = \"red\")]", string.Empty);
+
+        Assert.Contains("'red' on 'Row.Name'", result.SingleDiagnostic("EXCELGEN002").GetMessage(), StringComparison.Ordinal);
+        result.Compiles();
+    }
+
+    private static GeneratorTestContext RunConditionalStyle(string classAttribute, string columnAttributes, string otherAttributes) =>
+        GeneratorTestHarness.Run($$"""
+            using ExcelGen;
+            [ExcelClass]{{classAttribute}} public class Row
+            {
+                {{columnAttributes}} public string Name { get; set; } = "";
+                {{otherAttributes}} public string Other { get; set; } = "";
+                public bool IsSet { get; set; }
+                public bool? IsMaybe { get; set; }
+                internal bool IsHidden { get; set; }
+                public static bool IsStatic { get; set; }
+            }
+            """);
 }

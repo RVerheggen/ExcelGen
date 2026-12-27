@@ -18,6 +18,7 @@ internal sealed record ExcelModel(
     bool AutoSizeColumns,
     bool FreezeHeader,
     bool AutoFilter,
+    EquatableArray<ExcelConditionalStyle> RowStyles,
     EquatableArray<ExcelColumnModel> Columns)
 {
     public static ExcelModel Create(INamedTypeSymbol type) =>
@@ -37,6 +38,7 @@ internal sealed record ExcelModel(
             IsEnabled(type, "AutoSizeColumns"),
             IsEnabled(type, "FreezeHeader"),
             IsEnabled(type, "AutoFilter"),
+            ExcelConditionalStyle.CreateAll(type),
             new EquatableArray<ExcelColumnModel>(ExcelColumnOrdering.GetColumns(type).Select(CreateColumn)));
 
     private static bool IsEnabled(INamedTypeSymbol type, string setting) =>
@@ -57,6 +59,7 @@ internal sealed record ExcelModel(
             ExcelTypeMetadata.GetColumnEnumArgument(column.Property, "WrapText"),
             ExcelTypeMetadata.ParseColor(ExcelTypeMetadata.GetColumnArgument(column.Property, "TextColor")),
             ExcelTypeMetadata.ParseColor(ExcelTypeMetadata.GetColumnArgument(column.Property, "BackgroundColor")),
+            ExcelConditionalStyle.CreateAll(column.Property),
             ExcelTypeMetadata.TryGetNullableUnderlyingType(column.Property.Type, out _),
             ExcelTypeMetadata.IsUri(column.Property.Type)
                 ? !bool.TryParse(ExcelTypeMetadata.GetColumnArgument(column.Property, "IsLink"), out var isLink) || isLink
