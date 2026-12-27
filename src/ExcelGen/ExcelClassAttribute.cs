@@ -35,15 +35,14 @@ public sealed class ExcelClassAttribute : Attribute
     public string FontName { get; set; } = "Calibri";
 
     /// <summary>
-    /// Default wrap-text behavior for every cell in the worksheet.
-    /// <see cref="ExcelWrapText.Inherit"/> is not valid at class level.
+    /// Whether long text continues on the next line, for every cell in the worksheet. Columns can differ from it.
     /// </summary>
-    public ExcelWrapText WrapText { get; set; } = ExcelWrapText.None;
+    public bool WrapText { get; set; } = false;
 
     /// <summary>
     /// Header background color as hex string. Can use constants from <see cref="ExcelColors"/>.
     /// </summary>
-    public string HeaderBackgroundColor { get; set; } = ExcelColors.White;
+    public string? HeaderBackgroundColor { get; set; }
 
     /// <summary>
     /// Header text color as hex string. Can use constants from <see cref="ExcelColors"/>.

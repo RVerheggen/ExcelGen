@@ -79,7 +79,7 @@ internal sealed class Utf8Writer : IDisposable
         _position += bytes.Length;
     }
 
-    /// <summary>Writes a number and returns its length.</summary>
+    /// <summary>Writes a number or identifier and returns its length.</summary>
 #if NET8_0_OR_GREATER
     public int Write<T>(T value)
         where T : struct, IUtf8SpanFormattable
@@ -100,7 +100,7 @@ internal sealed class Utf8Writer : IDisposable
     }
 #endif
 
-    /// <summary>Measures the last characters written, which must be a number.</summary>
+    /// <summary>Measures the last characters written, which must be ASCII.</summary>
     public double MeasureLast(int length, int maximumLength, FontMetrics font) =>
         font.Measure(_buffer, _position - length, Math.Min(length, maximumLength));
 

@@ -196,6 +196,17 @@ internal sealed class SheetWriter
         WriteText(target, target.Data, text, isBold: false);
     }
 
+    public void WriteGuid(int row, int column, Guid value)
+    {
+        var target = BeginCell(row, column);
+        target.Total?.Add();
+        _writer.Write(target.Data.Text);
+        var length = _writer.Write(value);
+        if (ShouldMeasure(target))
+            target.MeasureLast(_writer, length);
+        _writer.Write(ValueEnd);
+    }
+
     public void WriteLink(int row, int column, Uri value)
     {
         var text = value.OriginalString;

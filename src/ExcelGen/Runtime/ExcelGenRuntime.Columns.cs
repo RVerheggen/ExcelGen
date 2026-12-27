@@ -48,14 +48,8 @@ public static partial class ExcelGenRuntime
     /// <summary>
     /// Set wrap-text behavior for every cell in an Excel column.
     /// </summary>
-    public static void SetColumnWrapText(ExcelWorksheet worksheet, int col, ExcelWrapText wrapText) =>
-        Unwrap(worksheet).ConfigureColumn(col).Wrap = wrapText switch
-        {
-            ExcelWrapText.Inherit => null,
-            ExcelWrapText.None => false,
-            ExcelWrapText.Wrap => true,
-            _ => throw new ArgumentOutOfRangeException(nameof(wrapText), wrapText, "Unsupported column wrap-text value")
-        };
+    public static void SetColumnWrapText(ExcelWorksheet worksheet, int col, bool wrapText) =>
+        Unwrap(worksheet).ConfigureColumn(col).Wrap = wrapText;
 
     /// <summary>
     /// Set the text color (RGB) of the data cells in an Excel column.

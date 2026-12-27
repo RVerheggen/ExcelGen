@@ -46,16 +46,16 @@ internal static class ExcelTypeMetadata
 
         return type.SpecialType is
                    SpecialType.System_String or
-                   SpecialType.System_Boolean or
-                   SpecialType.System_Byte or
-                   SpecialType.System_Int16 or
-                   SpecialType.System_Int32 or
-                   SpecialType.System_Int64 or
-                   SpecialType.System_Single or
-                   SpecialType.System_Double or
-                   SpecialType.System_Decimal ||
+                   SpecialType.System_Char or
+                   SpecialType.System_Boolean ||
+               IsSupportedFormatType(type) ||
                type.TypeKind == TypeKind.Enum ||
-               GetDateType(type) != ExcelDateType.None ||
+               type is
+               {
+                   Name: "Guid",
+                   IsValueType: true,
+                   ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true }
+               } ||
                IsUri(type);
     }
 
@@ -91,9 +91,13 @@ internal static class ExcelTypeMetadata
     public static bool IsSupportedFormatType(ITypeSymbol type) =>
         type.SpecialType is
             SpecialType.System_Byte or
+            SpecialType.System_SByte or
             SpecialType.System_Int16 or
+            SpecialType.System_UInt16 or
             SpecialType.System_Int32 or
+            SpecialType.System_UInt32 or
             SpecialType.System_Int64 or
+            SpecialType.System_UInt64 or
             SpecialType.System_Single or
             SpecialType.System_Double or
             SpecialType.System_Decimal ||
@@ -163,6 +167,12 @@ internal static class ExcelTypeMetadata
 
     public static bool AllowsOrderGaps(INamedTypeSymbol type) =>
         bool.TryParse(GetClassArgument(type, "AllowOrderGaps"), out var allowsGaps) && allowsGaps;
+
+    public static bool? GetBooleanArgument(string? value) => bool.TryParse(value, out var isEnabled) ? isEnabled : null;
+
+    public static bool IsUnsignedLong(ITypeSymbol type) =>
+        (TryGetNullableUnderlyingType(type, out var underlyingType) ? underlyingType! : type).SpecialType ==
+        SpecialType.System_UInt64;
 
     public static int? GetClassEnumArgument(INamedTypeSymbol type, string name) =>
         ParseEnumValue(GetClassArgument(type, name));

@@ -23,8 +23,7 @@ public class PublicNamesTests
                 "ExcelStyleWhenAttribute",
                 "ExcelTotal",
                 "ExcelVerticalAlignment",
-                "ExcelWorkbook",
-                "ExcelWrapText"
+                "ExcelWorkbook"
             ],
             types.Select(static type => type.Name).Order(StringComparer.Ordinal));
         Assert.Equal("ExcelGen.Runtime", typeof(ExcelGenRuntime).Namespace);
@@ -38,7 +37,7 @@ public class PublicNamesTests
             namespace Demo;
             public enum WrapText { Yes }
             public enum BooleanStyle { Bold }
-            [ExcelClass(WrapText = ExcelWrapText.Wrap, HeaderBackgroundColor = ExcelColors.Yellow)] public class Row
+            [ExcelClass(WrapText = true, HeaderBackgroundColor = ExcelColors.Yellow)] public class Row
             {
                 [ExcelColumn(Name = "Wrap")] public WrapText WrapText { get; set; }
                 [ExcelColumn(BooleanStyle = ExcelBooleanStyle.Checkbox)] public bool Paid { get; set; }

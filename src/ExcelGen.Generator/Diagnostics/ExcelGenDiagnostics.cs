@@ -19,7 +19,7 @@ internal static class ExcelGenDiagnostics
             "Invalid color value",
             "Invalid color '{0}' on '{1}'. Expected format '#RRGGBB'.",
             Category,
-            DiagnosticSeverity.Warning,
+            DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
     public static readonly DiagnosticDescriptor UnsupportedPropertyType =
@@ -165,6 +165,14 @@ internal static class ExcelGenDiagnostics
         new("EXCELGEN020",
             "Invalid total",
             "Property '{0}' on type '{1}' cannot have total '{2}': {3}",
+            Category,
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor InvalidLinkSetting =
+        new("EXCELGEN021",
+            "Invalid link setting",
+            "Property '{0}' on type '{1}' sets IsLink, which only works on Uri properties",
             Category,
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);

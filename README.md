@@ -63,7 +63,7 @@ workbook.SaveAs("library.xlsx");
 [ExcelClass(AutoSizeColumns = true, FreezeHeader = true, AutoFilter = true, HeaderBackgroundColor = "#DDEBF7")]
 public class Book
 {
-    [ExcelColumn(Order = 1, Width = 40, WrapText = ExcelWrapText.Wrap)]
+    [ExcelColumn(Order = 1, Width = 40, WrapText = true)]
     public string Title { get; set; } = "";
 
     [ExcelColumn(Order = 2, Format = "€ #,##0.00", HorizontalAlignment = ExcelHorizontalAlignment.Right)]

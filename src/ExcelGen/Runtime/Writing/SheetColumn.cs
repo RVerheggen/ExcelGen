@@ -176,6 +176,10 @@ internal sealed class SheetColumn
             AddWidth(new NumberFormatMeasurer(format, HeaderFont).Measure(value, writer, length));
     }
 
+    /// <summary>Makes room for the last characters that were written, which must be ASCII.</summary>
+    public void MeasureLast(Utf8Writer writer, int length) =>
+        AddWidth(writer.MeasureLast(length, length, DataFont));
+
     // Centered text needs the same space on its other side to stay clear of the button.
     public void MeasureHeaderWithButton(string text, double buttonPixels) =>
         AddWidth(HeaderFont.Measure(text) + (Horizontal == ExcelHorizontalAlignment.Center ? 2 : 1) * buttonPixels);

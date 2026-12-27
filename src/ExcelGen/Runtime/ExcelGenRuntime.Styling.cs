@@ -8,13 +8,7 @@ public static partial class ExcelGenRuntime
     /// <summary>
     /// Apply the default wrap-text behavior for the worksheet.
     /// </summary>
-    public static void SetWorksheetWrapText(ExcelWorksheet worksheet, ExcelWrapText wrapText) =>
-        Unwrap(worksheet).SetWrap(wrapText switch
-        {
-            ExcelWrapText.None => false,
-            ExcelWrapText.Wrap => true,
-            _ => throw new ArgumentOutOfRangeException(nameof(wrapText), wrapText, "Unsupported worksheet wrap-text value")
-        });
+    public static void SetWorksheetWrapText(ExcelWorksheet worksheet, bool wrapText) => Unwrap(worksheet).SetWrap(wrapText);
 
     /// <summary>
     /// Apply a default font for the worksheet. An empty name or non-positive size keeps the default.

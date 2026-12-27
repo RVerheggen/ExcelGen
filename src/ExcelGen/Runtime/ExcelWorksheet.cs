@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using ExcelGen.Runtime.Writing;
 
-namespace ExcelGen;
+namespace ExcelGen.Runtime;
 
 /// <summary>
 /// The worksheet that generated code writes to.

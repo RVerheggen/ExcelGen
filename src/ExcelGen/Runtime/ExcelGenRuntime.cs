@@ -59,6 +59,31 @@ public static partial class ExcelGenRuntime
             Unwrap(worksheet).WriteText(row, col, value);
     }
 
+    public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, Guid value) =>
+        Unwrap(worksheet).WriteGuid(row, col, value);
+
+    public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, Guid? value)
+    {
+        if (value.HasValue)
+            SetCellValue(worksheet, row, col, value.GetValueOrDefault());
+    }
+
+    /// <summary>
+    /// Writes a character as text. The default value of <c>char</c> gives an empty cell.
+    /// </summary>
+    public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, char value)
+    {
+        if (value != '\0')
+            Unwrap(worksheet).WriteText(row, col, value.ToString());
+    }
+
+    /// <inheritdoc cref="SetCellValue(ExcelWorksheet, int, int, char)" />
+    public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, char? value)
+    {
+        if (value.HasValue)
+            SetCellValue(worksheet, row, col, value.GetValueOrDefault());
+    }
+
     public static void SetCellValue(ExcelWorksheet worksheet, int row, int col, bool value) =>
         Unwrap(worksheet).WriteBoolean(row, col, value);
 

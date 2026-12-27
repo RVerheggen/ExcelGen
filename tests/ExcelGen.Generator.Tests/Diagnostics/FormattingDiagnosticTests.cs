@@ -16,7 +16,8 @@ public class FormattingDiagnosticTests
             """);
 
         var diagnostic = result.SingleDiagnostic("EXCELGEN002");
-        Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        result.DoesNotEmitSource("Person_ExcelMapper.g.cs");
     }
 
     [Theory]
@@ -30,7 +31,7 @@ public class FormattingDiagnosticTests
             {{classAttribute}} public class Person { {{columnAttribute}} public string Name { get; set; } = ""; }
             """);
 
-        var diagnostic = result.SingleDiagnostic("EXCELGEN002");
+        var diagnostic = result.ErrorDiagnostic("EXCELGEN002");
         Assert.Contains(message, diagnostic.GetMessage(), StringComparison.Ordinal);
         result.Compiles();
     }
@@ -41,12 +42,12 @@ public class FormattingDiagnosticTests
         var result = GeneratorTestHarness.Run("""
             using System;
             using ExcelGen;
-            [ExcelClass] public class Person { [ExcelColumn] public Guid Id { get; set; } }
+            [ExcelClass] public class Person { [ExcelColumn] public Version? Id { get; set; } }
             """);
 
         var diagnostic = result.SingleDiagnostic("EXCELGEN003");
         Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity);
-        Assert.Contains("Guid", diagnostic.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains("Version", diagnostic.GetMessage(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -120,6 +121,7 @@ public class FormattingDiagnosticTests
     [InlineData("TimeOnly")]
     [InlineData("DateTimeOffset")]
     [InlineData("Uri")]
+    [InlineData("Guid")]
     public void Only_the_types_of_the_system_are_supported(string typeName)
     {
         var result = GeneratorTestHarness.Run($$"""
@@ -140,7 +142,7 @@ public class FormattingDiagnosticTests
             using ExcelGen;
             [ExcelClass] public class Person
             {
-                [ExcelColumn(Format = "D")] public Guid? Id { get; set; }
+                [ExcelColumn(Format = "D")] public Half? Id { get; set; }
             }
             """);
 
@@ -166,29 +168,9 @@ public class FormattingDiagnosticTests
         result.Compiles();
     }
 
-    [Fact]
-    public void Reports_inherit_as_an_invalid_class_wrap_text_value()
-    {
-        var result = GeneratorTestHarness.Run("""
-            using ExcelGen;
-            [ExcelClass(WrapText = ExcelWrapText.Inherit)] public class Person
-            {
-                [ExcelColumn] public string Name { get; set; } = "";
-            }
-            """);
-
-        var diagnostic = result.ErrorDiagnostic("EXCELGEN016");
-        Assert.Contains("WrapText", diagnostic.GetMessage(), StringComparison.Ordinal);
-        Assert.Contains("-1", diagnostic.GetMessage(), StringComparison.Ordinal);
-        result.DoesNotEmitSource("Person_ExcelMapper.g.cs");
-        result.DoesNotEmitSource("ExcelGen_Dispatcher.g.cs");
-        result.Compiles();
-    }
-
     [Theory]
     [InlineData("HorizontalAlignment = (ExcelHorizontalAlignment)8", "HorizontalAlignment", "8")]
     [InlineData("VerticalAlignment = (ExcelVerticalAlignment)5", "VerticalAlignment", "5")]
-    [InlineData("WrapText = (ExcelWrapText)2", "WrapText", "2")]
     public void Reports_invalid_column_formatting_values(
         string configuration,
         string propertyName,
@@ -224,7 +206,7 @@ public class FormattingDiagnosticTests
 
             [ExcelClass] public class ValidPerson
             {
-                [ExcelColumn(WrapText = ExcelWrapText.Wrap)]
+                [ExcelColumn(WrapText = true)]
                 public string Name { get; set; } = "";
             }
             """);
@@ -355,7 +337,7 @@ public class FormattingDiagnosticTests
     {
         var result = RunConditionalStyle(string.Empty, "[ExcelColumn, ExcelStyleWhen(\"IsSet\", TextColor = \"red\")]", string.Empty);
 
-        Assert.Contains("'red' on 'Row.Name'", result.SingleDiagnostic("EXCELGEN002").GetMessage(), StringComparison.Ordinal);
+        Assert.Contains("'red' on 'Row.Name'", result.ErrorDiagnostic("EXCELGEN002").GetMessage(), StringComparison.Ordinal);
         result.Compiles();
     }
 
@@ -402,4 +384,17 @@ public class FormattingDiagnosticTests
             using ExcelGen;
             [ExcelClass] public class Row { [ExcelColumn(Total = ExcelTotal.{{total}})] public {{type}} Value { get; set; } = default!; }
             """);
+
+    [Theory]
+    [InlineData("int", "true")]
+    [InlineData("string?", "false")]
+    public void Reports_a_link_setting_on_other_types(string type, string value)
+    {
+        var result = GeneratorTestHarness.Run($$"""
+            using ExcelGen;
+            [ExcelClass] public class Row { [ExcelColumn(IsLink = {{value}})] public {{type}} Value { get; set; } }
+            """);
+
+        Assert.Contains("only works on Uri", result.ErrorDiagnostic("EXCELGEN021").GetMessage(), StringComparison.Ordinal);
+    }
 }

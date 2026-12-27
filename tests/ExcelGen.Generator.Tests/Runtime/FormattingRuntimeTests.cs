@@ -11,8 +11,8 @@ public class FormattingRuntimeTests
     {
         var workbook = ExcelFile.Create("People", worksheet =>
         {
-            ExcelGenRuntime.SetWorksheetWrapText(worksheet, ExcelWrapText.Wrap);
-            ExcelGenRuntime.SetColumnWrapText(worksheet, 1, ExcelWrapText.None);
+            ExcelGenRuntime.SetWorksheetWrapText(worksheet, true);
+            ExcelGenRuntime.SetColumnWrapText(worksheet, 1, false);
             ExcelGenRuntime.SetColumnHorizontalAlignment(worksheet, 1, ExcelHorizontalAlignment.CenterContinuous);
             ExcelGenRuntime.SetColumnVerticalAlignment(worksheet, 1, ExcelVerticalAlignment.Distributed);
             ExcelGenRuntime.SetCellValue(worksheet, 1, 1, "Written");
@@ -78,10 +78,6 @@ public class FormattingRuntimeTests
     {
         var workbook = ExcelFile.Create("People", worksheet =>
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
-                ExcelGenRuntime.SetWorksheetWrapText(worksheet, (ExcelWrapText)2));
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
-                ExcelGenRuntime.SetColumnWrapText(worksheet, 1, (ExcelWrapText)2));
             Assert.Throws<ArgumentOutOfRangeException>(() =>
                 ExcelGenRuntime.SetColumnHorizontalAlignment(worksheet, 1, (ExcelHorizontalAlignment)8));
             Assert.Throws<ArgumentOutOfRangeException>(() =>

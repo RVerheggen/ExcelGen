@@ -113,8 +113,8 @@ public class GenerationTests
             namespace Demo;
             [ExcelClass] public class Person
             {
-                [ExcelColumn] public char Initial { get; set; }
-                [ExcelColumn] public ulong Total { get; set; }
+                [ExcelColumn] public System.IntPtr Initial { get; set; }
+                [ExcelColumn] public object? Total { get; set; }
             }
             """);
 
