@@ -321,23 +321,7 @@ internal static class ExcelMapperEmitter
         var statements = new List<StatementSyntax>();
         foreach (var column in model.Columns)
         {
-            if (column.Format is { } format)
-            {
-                statements.Add(ParseStatement(
-                    $"ExcelGenRuntime.SetColumnNumberFormat(ws, {column.ExcelIndex}, " +
-                    $"{GeneratorHelpers.Literal(format)});"));
-            }
-
-            var reserveWidth = column.DateType switch
-            {
-                ExcelDateType.DateTime or ExcelDateType.DateTimeOffset => $"ReserveDateWidth(ws, {column.ExcelIndex}, false)",
-                ExcelDateType.TimeSpan => $"ReserveDateWidth(ws, {column.ExcelIndex}, true)",
-                ExcelDateType.DateOnly => $"ReserveDateOnlyWidth(ws, {column.ExcelIndex})",
-                ExcelDateType.TimeOnly => $"ReserveTimeOfDayWidth(ws, {column.ExcelIndex})",
-                _ => null
-            };
-            if (reserveWidth != null)
-                statements.Add(ParseStatement($"ExcelGenRuntime.{reserveWidth};"));
+            AddColumnFormatStatements(column, statements);
 
             if (column.TextColor is { } textColor)
             {
@@ -374,6 +358,36 @@ internal static class ExcelMapperEmitter
             "ApplyColumnStyles",
             statements,
             GeneratorHelpers.Parameter("ws", "ExcelWorksheet"));
+    }
+
+    private static void AddColumnFormatStatements(
+        ExcelColumnModel column,
+        ICollection<StatementSyntax> statements)
+    {
+        if (column.Format is { } format)
+        {
+            statements.Add(ParseStatement(
+                $"ExcelGenRuntime.SetColumnNumberFormat(ws, {column.ExcelIndex}, " +
+                $"{GeneratorHelpers.Literal(format)});"));
+        }
+
+        if (column.DateFormat != null || column.DateTimeFormat != null)
+        {
+            statements.Add(ParseStatement(
+                $"ExcelGenRuntime.SetColumnDateFormats(ws, {column.ExcelIndex}, " +
+                $"{GeneratorHelpers.NullableLiteral(column.DateFormat)}, {GeneratorHelpers.NullableLiteral(column.DateTimeFormat)});"));
+        }
+
+        var reserveWidth = column.DateType switch
+        {
+            ExcelDateType.DateTime or ExcelDateType.DateTimeOffset => $"ReserveDateWidth(ws, {column.ExcelIndex}, false)",
+            ExcelDateType.TimeSpan => $"ReserveDateWidth(ws, {column.ExcelIndex}, true)",
+            ExcelDateType.DateOnly => $"ReserveDateOnlyWidth(ws, {column.ExcelIndex})",
+            ExcelDateType.TimeOnly => $"ReserveTimeOfDayWidth(ws, {column.ExcelIndex})",
+            _ => null
+        };
+        if (reserveWidth != null)
+            statements.Add(ParseStatement($"ExcelGenRuntime.{reserveWidth};"));
     }
 
     private static void AddColumnAlignmentStatements(

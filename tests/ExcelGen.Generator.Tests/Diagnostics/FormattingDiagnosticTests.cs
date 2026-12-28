@@ -402,6 +402,9 @@ public class FormattingDiagnosticTests
     [InlineData("HeaderTextColor = \"white\"", "EXCELGEN002")]
     [InlineData("HeaderBackgroundColor = \"\"", "EXCELGEN002")]
     [InlineData("FontSize = 0", "EXCELGEN010")]
+    [InlineData("DateFormat = \"yyyy\\\"\"", "EXCELGEN017")]
+    [InlineData("DateTimeFormat = \"[h:mm\"", "EXCELGEN017")]
+    [InlineData("DecimalFormat = \"0.00_\"", "EXCELGEN017")]
     public void Reports_mistakes_in_project_defaults_once(string setting, string id)
     {
         var result = GeneratorTestHarness.Run($$"""
@@ -415,6 +418,65 @@ public class FormattingDiagnosticTests
         Assert.Contains("'ExcelDefaults'", diagnostic.GetMessage(), StringComparison.Ordinal);
         Assert.Equal(1, diagnostic.Location.GetLineSpan().StartLinePosition.Line);
         result.Compiles();
+    }
+
+    [Theory]
+    [InlineData("DateFormat")]
+    [InlineData("DateTimeFormat")]
+    [InlineData("DecimalFormat")]
+    public void Reports_mistakes_in_the_default_formats_of_a_class(string setting)
+    {
+        var invalid = Run("0\\\"");
+        var empty = Run(" ");
+
+        var diagnostic = invalid.ErrorDiagnostic("EXCELGEN017");
+        Assert.Contains($"'{setting}' on 'Row'", diagnostic.GetMessage(), StringComparison.Ordinal);
+        Assert.Equal(DiagnosticSeverity.Warning, empty.SingleDiagnostic("EXCELGEN012").Severity);
+        empty.Compiles();
+
+        GeneratorTestContext Run(string format) => GeneratorTestHarness.Run($$"""
+            using ExcelGen;
+            [ExcelClass({{setting}} = "{{format}}")] public class Row { [ExcelColumn] public System.DateTime Value { get; set; } }
+            """);
+    }
+
+    [Theory]
+    [InlineData("dd-MM-yyyy HH:mm", true)]
+    [InlineData("dd-MM-yyyy mm:ss", true)]
+    [InlineData("[h]", true)]
+    [InlineData("dd-MM-yyyy", false)]
+    [InlineData("d mmmm yyyy", false)]
+    [InlineData("[White][$-409]dd' 'MM' 'yyyy", false)]
+    [InlineData("dd \\\"this\\\" \\\\h yyyy", false)]
+    public void Warns_when_the_date_format_shows_a_time(string format, bool isReported)
+    {
+        var defaults = GeneratorTestHarness.Run($$"""
+            using ExcelGen;
+            [assembly: ExcelDefaults(DateFormat = "{{format}}")]
+            [ExcelClass] public class A { [ExcelColumn] public System.DateTime Value { get; set; } }
+            [ExcelClass] public class B { [ExcelColumn] public System.DateTime Value { get; set; } }
+            """);
+        var model = GeneratorTestHarness.Run($$"""
+            using ExcelGen;
+            [ExcelClass(DateFormat = "{{format}}", DateTimeFormat = "dd-MM-yyyy HH:mm")]
+            public class Row { [ExcelColumn(Format = "HH:mm")] public System.DateTime Value { get; set; } }
+            """);
+
+        foreach (var (result, owner) in new[] { (defaults, "ExcelDefaults"), (model, "Row") })
+        {
+            if (isReported)
+            {
+                var diagnostic = result.SingleDiagnostic("EXCELGEN022");
+                Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity);
+                Assert.Contains($"on '{owner}'", diagnostic.GetMessage(), StringComparison.Ordinal);
+            }
+            else
+            {
+                result.HasNoGeneratorDiagnostics();
+            }
+
+            result.Compiles();
+        }
     }
 
     [Fact]

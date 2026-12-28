@@ -28,3 +28,11 @@ EXCELGEN018 | ExcelGen | Error | Boolean settings are incomplete, conflicting or
 EXCELGEN019 | ExcelGen | Error | Conditional style has no usable condition or sets nothing
 EXCELGEN020 | ExcelGen | Error | Total does not work for the property type
 EXCELGEN021 | ExcelGen | Error | IsLink is set on a property that is not a Uri
+
+## Release 1.2.0
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+EXCELGEN022 | ExcelGen | Warning | DateFormat shows a time

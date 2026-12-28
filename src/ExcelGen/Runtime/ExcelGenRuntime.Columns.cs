@@ -18,6 +18,15 @@ public static partial class ExcelGenRuntime
         Unwrap(worksheet).ConfigureColumn(col).Format = string.IsNullOrWhiteSpace(format) ? null : format;
 
     /// <summary>
+    /// Set the formats of an Excel column whose dates can have a time, one for dates without and one for dates with it.
+    /// Null keeps the regional format of the reader. The number format of the column takes precedence.
+    /// </summary>
+    public static void SetColumnDateFormats(ExcelWorksheet worksheet, int col, string? dateFormat, string? dateTimeFormat) =>
+        Unwrap(worksheet).ConfigureColumn(col).DateFormats = new DateFormats(
+            string.IsNullOrWhiteSpace(dateFormat) ? null : dateFormat,
+            string.IsNullOrWhiteSpace(dateTimeFormat) ? null : dateTimeFormat);
+
+    /// <summary>
     /// Set horizontal alignment for every cell in an Excel column.
     /// </summary>
     public static void SetColumnHorizontalAlignment(

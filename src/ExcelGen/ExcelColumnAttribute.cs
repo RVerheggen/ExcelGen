@@ -15,7 +15,8 @@ public sealed class ExcelColumnAttribute : Attribute
     public string? Name { get; set; }
 
     /// <summary>
-    /// Excel number format (e.g. "yyyy-MM-dd", "#,##0.00").
+    /// Excel number format (e.g. "yyyy-MM-dd", "#,##0.00"). Goes before the formats of the class and the project; use null
+    /// to not follow those either.
     /// Explicit empty or whitespace values produce a generator warning.
     /// </summary>
     public string? Format { get; set; }

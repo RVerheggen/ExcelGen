@@ -33,6 +33,15 @@ public sealed class ExcelDefaultsAttribute : Attribute
     /// <inheritdoc cref="ExcelClassAttribute.HeaderTextColor" />
     public string? HeaderTextColor { get; set; }
 
+    /// <inheritdoc cref="ExcelClassAttribute.DateFormat" />
+    public string? DateFormat { get; set; }
+
+    /// <inheritdoc cref="ExcelClassAttribute.DateTimeFormat" />
+    public string? DateTimeFormat { get; set; }
+
+    /// <inheritdoc cref="ExcelClassAttribute.DecimalFormat" />
+    public string? DecimalFormat { get; set; }
+
     /// <inheritdoc cref="ExcelClassAttribute.TotalLabel" />
     public string TotalLabel { get; set; } = "Total";
 

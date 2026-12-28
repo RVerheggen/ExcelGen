@@ -444,6 +444,117 @@ public sealed class GeneratedExportTests
     }
 
     [Fact]
+    public void Default_formats_apply_to_the_values_they_are_meant_for()
+    {
+        using var file = Export("""
+            [ExcelClass] public class Row
+            {
+                [ExcelColumn(Total = ExcelTotal.Max)] public DateTime? Date { get; set; }
+                [ExcelColumn] public DateTimeOffset Offset { get; set; } = new DateTimeOffset(2026, 12, 28, 14, 5, 0, TimeSpan.Zero);
+                [ExcelColumn(Total = ExcelTotal.Sum)] public decimal Decimal { get; set; } = 1234.5m;
+                [ExcelColumn(Total = ExcelTotal.Count)] public double? Double { get; set; } = 1.5;
+                [ExcelColumn] public float Float { get; set; } = 1.5f;
+                [ExcelColumn] public int Whole { get; set; } = 2026;
+                [ExcelColumn] public TimeSpan Time { get; set; } = TimeSpan.FromHours(1);
+                [ExcelColumn(Format = "yyyy")] public DateTime OwnDate { get; set; } = new DateTime(2026, 12, 28);
+                [ExcelColumn(Format = "0.0")] public decimal OwnDecimal { get; set; } = 1;
+                [ExcelColumn(Format = null)] public DateTime NormalDate { get; set; } = new DateTime(2026, 12, 28);
+                [ExcelColumn(Format = null)] public decimal NormalDecimal { get; set; } = 1;
+                [ExcelColumn, ExcelStyleWhen(nameof(IsLate), Bold = true)] public DateTime Styled { get; set; } = new DateTime(2026, 12, 28);
+                public bool IsLate => true;
+            }
+            """, """
+            Create(workbook => workbook.AddSheet("Rows", new[]
+            {
+                new Row { Date = new DateTime(2026, 12, 28) },
+                new Row { Date = new DateTime(2026, 12, 28, 14, 5, 0) }
+            }))
+            """, """
+            [assembly: ExcelDefaults(DateFormat = "dd-MM-yyyy", DateTimeFormat = "dd-MM-yyyy HH:mm", DecimalFormat = "#,##0.00")]
+            """);
+
+        var sheet = file.Worksheet(1);
+        Assert.Equal(
+            ["dd-MM-yyyy", "dd-MM-yyyy HH:mm", "#,##0.00", "#,##0.00", "#,##0.00", "", "", "yyyy", "0.0", "", "", "dd-MM-yyyy"],
+            Enumerable.Range(1, 12).Select(column => sheet.Cell(2, column).Style.NumberFormat.Format));
+        Assert.Equal([0, 46, 14, 0], new[] { 6, 7, 10, 11 }.Select(column => sheet.Cell(2, column).Style.NumberFormat.NumberFormatId));
+        Assert.Equal("dd-MM-yyyy HH:mm", sheet.Cell(3, 1).Style.NumberFormat.Format);
+        Assert.Equal(["dd-MM-yyyy HH:mm", "#,##0.00", ""], new[] { 1, 3, 4 }.Select(column => sheet.Cell(4, column).Style.NumberFormat.Format));
+        Assert.Equal(new DateTime(2026, 12, 28, 14, 5, 0), sheet.Cell(3, 1).GetDateTime());
+        Assert.True(sheet.Cell(2, 12).Style.Font.Bold);
+        Assert.Equal(0, sheet.Cell(1, 1).Style.NumberFormat.NumberFormatId);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("?")]
+    public void The_default_date_format_applies_to_DateOnly(string nullable)
+    {
+        using var file = Export($$"""
+            [ExcelClass] public class Row
+            {
+                [ExcelColumn] public DateOnly{{nullable}} Date { get; set; } = new DateOnly(2026, 12, 28);
+                [ExcelColumn] public TimeOnly{{nullable}} Time { get; set; } = new TimeOnly(14, 5);
+            }
+            """, """
+            Create(workbook => workbook.AddSheet("Rows", new[] { new Row() }))
+            """, """
+            [assembly: ExcelDefaults(DateFormat = "dd-MM-yyyy", DateTimeFormat = "dd-MM-yyyy HH:mm")]
+            """);
+
+        Assert.Equal("dd-MM-yyyy", file.Worksheet(1).Cell(2, 1).Style.NumberFormat.Format);
+        Assert.Equal(21, file.Worksheet(1).Cell(2, 2).Style.NumberFormat.NumberFormatId);
+    }
+
+    [Fact]
+    public void Default_formats_of_a_class_go_before_those_of_the_project()
+    {
+        using var file = Export("""
+            [ExcelClass(DateFormat = null, DateTimeFormat = "dd-MM-yyyy", DecimalFormat = "0.0")] public class Row
+            {
+                [ExcelColumn] public DateTime Date { get; set; } = new DateTime(2026, 12, 28);
+                [ExcelColumn] public DateTime HiddenTime { get; set; } = new DateTime(2026, 12, 28, 14, 5, 0);
+                [ExcelColumn] public decimal Price { get; set; } = 1;
+            }
+            """, """
+            Create(workbook => workbook.AddSheet("Rows", new[] { new Row() }))
+            """, """
+            [assembly: ExcelDefaults(DateFormat = "yyyy", DateTimeFormat = "yyyy HH:mm", DecimalFormat = "0.000")]
+            """);
+
+        var sheet = file.Worksheet(1);
+        Assert.Equal(14, sheet.Cell(2, 1).Style.NumberFormat.NumberFormatId);
+        Assert.Equal("dd-MM-yyyy", sheet.Cell(2, 2).Style.NumberFormat.Format);
+        Assert.Equal(14, sheet.Cell(2, 2).GetDateTime().Hour);
+        Assert.Equal("0.0", sheet.Cell(2, 3).Style.NumberFormat.Format);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Columns_are_wide_enough_for_long_default_date_formats(bool autoSize)
+    {
+        const string longFormat = "dddd d mmmm yyyy";
+        var dates = GetWidth($"DateFormat = \"{longFormat}\"", "new DateTime(2026, 12, 28)");
+        var times = GetWidth($"DateTimeFormat = \"{longFormat} hh:mm\"", "new DateTime(2026, 12, 28, 14, 5, 0)");
+        var normal = GetWidth("", "new DateTime(2026, 12, 28)");
+
+        Assert.True(dates > normal + 5, $"{dates} {normal}");
+        Assert.True(times > dates, $"{times} {dates}");
+
+        double GetWidth(string settings, string value)
+        {
+            using var file = Export($$"""
+                [ExcelClass(AutoSizeColumns = {{(autoSize ? "true" : "false")}})]
+                public class Row { [ExcelColumn] public DateTime Date { get; set; } = {{value}}; }
+                """, """
+                Create(workbook => workbook.AddSheet("Rows", new[] { new Row() }))
+                """, $"[assembly: ExcelDefaults({settings})]");
+            return file.Worksheet(1).Column(1).Width;
+        }
+    }
+
+    [Fact]
     public void Wrap_text_of_a_column_goes_before_that_of_the_class()
     {
         using var file = Export("""

@@ -80,7 +80,7 @@ To use the same look for all exports in a project, set defaults once (from versi
 [assembly: ExcelDefaults(FontName = "Arial", AutoSizeColumns = true, HeaderBackgroundColor = "#DDEBF7")]
 ```
 
-[Classes can still differ](docs/Attributes.md#exceldefaultsattribute) from these defaults.
+From version 1.2, this also works for the [formats of dates and decimals](docs/Attributes.md#default-formats). [Classes can still differ](docs/Attributes.md#exceldefaultsattribute) from these defaults.
 
 ### Streams and smaller files
 

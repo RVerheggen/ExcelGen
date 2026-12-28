@@ -100,7 +100,7 @@ internal static class ExcelGenDiagnostics
     public static readonly DiagnosticDescriptor EmptyNumberFormat =
         new("EXCELGEN012",
             "Empty number format",
-            "Property '{0}' on type '{1}' has an empty Excel number format",
+            "'{0}' on '{1}' has an empty Excel number format",
             Category,
             DiagnosticSeverity.Warning,
             isEnabledByDefault: true);
@@ -140,7 +140,7 @@ internal static class ExcelGenDiagnostics
     public static readonly DiagnosticDescriptor InvalidNumberFormat =
         new("EXCELGEN017",
             "Invalid number format",
-            "Property '{0}' on type '{1}' has number format '{2}', which Excel cannot read because {3}",
+            "'{0}' on '{1}' has number format '{2}', which Excel cannot read because {3}",
             Category,
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);
@@ -175,5 +175,13 @@ internal static class ExcelGenDiagnostics
             "Property '{0}' on type '{1}' sets IsLink, which only works on Uri properties",
             Category,
             DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor TimeInDateFormat =
+        new("EXCELGEN022",
+            "Date format shows a time",
+            "'DateFormat' on '{0}' has format '{1}', which shows 00:00 because it is only used for dates without a time; use DateTimeFormat for dates with a time",
+            Category,
+            DiagnosticSeverity.Warning,
             isEnabledByDefault: true);
 }

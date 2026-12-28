@@ -63,6 +63,11 @@ internal static class ExcelTypeMetadata
         GetDateType(type) == ExcelDateType.None &&
         IsSupportedFormatType(TryGetNullableUnderlyingType(type, out var underlyingType) ? underlyingType! : type);
 
+    /// <summary>Whether the type is a number that can have decimals.</summary>
+    public static bool IsDecimalNumber(ITypeSymbol type) =>
+        (TryGetNullableUnderlyingType(type, out var underlyingType) ? underlyingType! : type).SpecialType is
+        SpecialType.System_Decimal or SpecialType.System_Double or SpecialType.System_Single;
+
     public static bool IsBoolean(ITypeSymbol type) =>
         (TryGetNullableUnderlyingType(type, out var underlyingType) ? underlyingType! : type).SpecialType ==
         SpecialType.System_Boolean;
@@ -195,6 +200,10 @@ internal static class ExcelTypeMetadata
 
     public static ExcelTotal GetColumnTotal(IPropertySymbol property) =>
         (ExcelTotal)(GetColumnEnumArgument(property, "Total") ?? 0);
+
+    /// <summary>Whether the attribute sets this argument, also when it sets it to null.</summary>
+    public static bool HasColumnArgument(IPropertySymbol property, string name) =>
+        GetColumnAttribute(property)?.NamedArguments.Any(pair => string.Equals(pair.Key, name, StringComparison.Ordinal)) == true;
 
     public static string? GetColumnArgument(IPropertySymbol property, string name)
     {

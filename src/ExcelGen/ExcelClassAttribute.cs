@@ -51,6 +51,24 @@ public sealed class ExcelClassAttribute : Attribute
     public string? HeaderTextColor { get; set; }
 
     /// <summary>
+    /// Excel format of dates without a time, such as "dd-MM-yyyy". Without it, dates follow the regional settings of
+    /// the reader. Does not apply to columns that set <see cref="ExcelColumnAttribute.Format"/>.
+    /// </summary>
+    public string? DateFormat { get; set; }
+
+    /// <summary>
+    /// Excel format of dates with a time, such as "dd-MM-yyyy HH:mm". Without it, they follow the regional settings of
+    /// the reader. Does not apply to columns that set <see cref="ExcelColumnAttribute.Format"/>.
+    /// </summary>
+    public string? DateTimeFormat { get; set; }
+
+    /// <summary>
+    /// Excel format of <see cref="decimal"/>, <see cref="double"/> and <see cref="float"/> values, such as "#,##0.00".
+    /// Does not apply to whole numbers or to columns that set <see cref="ExcelColumnAttribute.Format"/>.
+    /// </summary>
+    public string? DecimalFormat { get; set; }
+
+    /// <summary>
     /// Text in the first visible column of the totals row, unless that column has a total itself. An empty text
     /// leaves the cell empty. The row only appears when a column sets <see cref="ExcelColumnAttribute.Total"/>.
     /// </summary>

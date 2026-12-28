@@ -12,6 +12,8 @@ internal sealed record ExcelColumnModel(
     bool IsUnsignedLong,
     ExcelEnumModel? Enum,
     string? Format,
+    string? DateFormat,
+    string? DateTimeFormat,
     string? Width,
     bool? IsHidden,
     int? HorizontalAlignment,

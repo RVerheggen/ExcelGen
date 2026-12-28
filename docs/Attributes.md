@@ -26,6 +26,9 @@ FontName | Supported | Set the worksheet font name when explicitly configured
 FontSize | Supported | Set a positive worksheet font size when explicitly configured
 HeaderBackgroundColor | Supported | Set the header background using `#RRGGBB`; see [Colors](#colors)
 HeaderTextColor | Supported | Set the header text color using `#RRGGBB`; see [Colors](#colors)
+DateFormat | Supported | Excel format of dates without a time (from version 1.2); see [Default formats](#default-formats)
+DateTimeFormat | Supported | Excel format of dates with a time (from version 1.2); see [Default formats](#default-formats)
+DecimalFormat | Supported | Excel format of `decimal`, `double` and `float` values (from version 1.2); see [Default formats](#default-formats)
 TotalLabel | Supported | Text in the first visible column of the totals row, "Total" by default; see [Totals](#totals)
 AllowOrderGaps | Supported | Suppress warnings for gaps in column order
 WrapText | Supported | Set to `true` to continue long text on the next line, in every cell
@@ -90,7 +93,7 @@ public string Name { get; set; }
 Property | Status | Description
 ---------|--------|------------
 Name | Supported | Non-empty header text; defaults to the property name when omitted
-Format | Supported | Excel number/date format; empty explicit values produce a warning
+Format | Supported | Excel number/date format, instead of the [default formats](#default-formats); empty explicit values produce a warning
 Width | Supported | Positive fixed width applied after automatic sizing
 Order | Supported | Positive, one-based explicit column position; omit it for implicit ordering
 IsHidden | Supported | Hide or explicitly show the entire generated column
@@ -125,6 +128,30 @@ The nullable versions are supported too, and `null` gives an empty cell. So does
 Excel cannot store time zones. To compare `DateTimeOffset` values with different offsets, convert them to the same one before exporting, for example with `ToUniversalTime`.
 
 Excel cannot show negative times: a negative `TimeSpan` appears as `####`. Export `TotalHours` or `TotalMinutes` as a number if values can be negative.
+
+### Default formats
+
+Available from version 1.2. Set these on `[ExcelClass]`, or on `[ExcelDefaults]` for the whole project:
+
+```csharp
+[assembly: ExcelDefaults(
+    DateFormat = "dd-MM-yyyy",
+    DateTimeFormat = "dd-MM-yyyy HH:mm",
+    DecimalFormat = "#,##0.00")]
+```
+
+Setting | Used for | Without it
+--------|----------|-----------
+DateFormat | `DateOnly`, and `DateTime` or `DateTimeOffset` values without a time | The date format of the reader's regional settings
+DateTimeFormat | `DateTime` or `DateTimeOffset` values with a time | The date and time format of the reader's regional settings
+DecimalFormat | `decimal`, `double` and `float` | As many decimals as the value has
+
+- `Format` on a column goes first, then the class, then the project. Use `null` to go back to normal: `DateFormat = null` on a class, or `Format = null` on a column.
+- `DateFormat` is meant for dates only, so hours or seconds in it give the warning `EXCELGEN022`.
+- A `DateTime` at exactly midnight counts as a date without a time. If a column should always show the time, set its own `Format`.
+- To never show times, give both date settings the same format: `DateFormat = "dd-MM-yyyy", DateTimeFormat = "dd-MM-yyyy"`. The time is still in the cell, but Excel does not show it.
+- Whole numbers such as `int` are left out, because `#,##0.00` would show order number 1234 as `1,234.00`. `TimeSpan` and `TimeOnly` keep their own formats.
+- Excel shows `####` for numbers with a fixed number of decimals that do not fit, such as `1,234,567.89` in a column of normal width. Use `AutoSizeColumns` or a larger `Width` for large numbers.
 
 ### Enum texts
 

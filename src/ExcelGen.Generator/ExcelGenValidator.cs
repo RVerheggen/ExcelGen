@@ -12,6 +12,7 @@ internal static class ExcelGenValidator
     // Excel cannot open files that exceed these limits.
     private const int MaximumColumns = 16_384;
     private const double MaximumFontSize = 409;
+    private static readonly string[] FormatSettings = ["DateFormat", "DateTimeFormat", "DecimalFormat"];
 
     public static bool Validate(
         INamedTypeSymbol type,
@@ -25,6 +26,17 @@ internal static class ExcelGenValidator
             type.Name,
             ExcelTypeMetadata.GetOwnClassArgument(type, "FontSize"),
             diagnostics);
+        foreach (var setting in FormatSettings)
+        {
+            isValid &= ValidateNumberFormat(
+                type.Locations.FirstOrDefault(),
+                setting,
+                type.Name,
+                ExcelTypeMetadata.GetOwnClassArgument(type, setting),
+                diagnostics);
+        }
+
+        ValidateDateFormat(type.Locations.FirstOrDefault(), type.Name, ExcelTypeMetadata.GetOwnClassArgument(type, "DateFormat"), diagnostics);
 
         isValid &= ValidateConditionalStyles(type, type, diagnostics);
         foreach (var property in ExcelTypeMetadata.GetVisibleProperties(type))
@@ -75,6 +87,9 @@ internal static class ExcelGenValidator
             ValidateColor(location, name, ExcelTypeMetadata.GetNamedArgument(defaults, "HeaderBackgroundColor"), diagnostics);
             ValidateColor(location, name, ExcelTypeMetadata.GetNamedArgument(defaults, "HeaderTextColor"), diagnostics);
             ValidateFontSize(location, name, ExcelTypeMetadata.GetNamedArgument(defaults, "FontSize"), diagnostics);
+            foreach (var setting in FormatSettings)
+                ValidateNumberFormat(location, setting, name, ExcelTypeMetadata.GetNamedArgument(defaults, setting), diagnostics);
+            ValidateDateFormat(location, name, ExcelTypeMetadata.GetNamedArgument(defaults, "DateFormat"), diagnostics);
         }
 
         return new EquatableArray<DiagnosticInfo>(diagnostics);
@@ -405,32 +420,82 @@ internal static class ExcelGenValidator
         var isValid = true;
         foreach (var property in properties)
         {
-            var format = ExcelTypeMetadata.GetColumnFormat(property);
-            if (format == null)
-                continue;
-
-            if (string.IsNullOrWhiteSpace(format))
-            {
-                diagnostics.Add(DiagnosticInfo.Create(
-                    ExcelGenDiagnostics.EmptyNumberFormat,
-                    GetLocation(type, property),
-                    property.Name,
-                    type.Name));
-            }
-            else if (GetNumberFormatProblem(format) is { } problem)
-            {
-                diagnostics.Add(DiagnosticInfo.Create(
-                    ExcelGenDiagnostics.InvalidNumberFormat,
-                    GetLocation(type, property),
-                    property.Name,
-                    type.Name,
-                    format,
-                    problem));
-                isValid = false;
-            }
+            isValid &= ValidateNumberFormat(
+                GetLocation(type, property),
+                property.Name,
+                type.Name,
+                ExcelTypeMetadata.GetColumnFormat(property),
+                diagnostics);
         }
 
         return isValid;
+    }
+
+    private static bool ValidateNumberFormat(
+        Location? location,
+        string name,
+        string ownerName,
+        string? format,
+        ICollection<DiagnosticInfo> diagnostics)
+    {
+        if (format == null)
+            return true;
+
+        if (string.IsNullOrWhiteSpace(format))
+        {
+            diagnostics.Add(DiagnosticInfo.Create(ExcelGenDiagnostics.EmptyNumberFormat, location, name, ownerName));
+            return true;
+        }
+
+        if (GetNumberFormatProblem(format) is not { } problem)
+            return true;
+
+        diagnostics.Add(DiagnosticInfo.Create(
+            ExcelGenDiagnostics.InvalidNumberFormat,
+            location,
+            name,
+            ownerName,
+            format,
+            problem));
+        return false;
+    }
+
+    private static void ValidateDateFormat(
+        Location? location,
+        string ownerName,
+        string? format,
+        ICollection<DiagnosticInfo> diagnostics)
+    {
+        if (format != null && GetNumberFormatProblem(format) == null && HasTimePart(format))
+            diagnostics.Add(DiagnosticInfo.Create(ExcelGenDiagnostics.TimeInDateFormat, location, ownerName, format));
+    }
+
+    // Looks for hours and seconds, because an "m" can also be a month. Expects a format without unclosed parts.
+    private static bool HasTimePart(string format)
+    {
+        for (var index = 0; index < format.Length; index++)
+        {
+            switch (format[index])
+            {
+                case '"':
+                    index = format.IndexOf('"', index + 1);
+                    break;
+                case '[':
+                    // Holds elapsed time, such as [h], or something else, such as a color or language.
+                    var end = format.IndexOf(']', index + 1);
+                    if (format.Substring(index + 1, end - index - 1).Trim('h', 'H', 'm', 'M', 's', 'S').Length == 0)
+                        return true;
+                    index = end;
+                    break;
+                case '\\' or '_' or '*':
+                    index++;
+                    break;
+                case 'h' or 'H' or 's' or 'S':
+                    return true;
+            }
+        }
+
+        return false;
     }
 
     // Only finds mistakes that are certain to be wrong, because Excel does not document its exact rules.
