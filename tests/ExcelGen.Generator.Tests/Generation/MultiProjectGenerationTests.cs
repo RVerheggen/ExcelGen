@@ -43,6 +43,21 @@ public class MultiProjectGenerationTests
     }
 
     [Fact]
+    public void Defaults_only_apply_to_the_project_that_sets_them()
+    {
+        var library = GeneratorTestHarness.Run(
+            LibrarySource.Replace("namespace Lib;", "[assembly: ExcelDefaults(AutoSizeColumns = true)] namespace Lib;", StringComparison.Ordinal),
+            "Lib");
+        var app = GeneratorTestHarness.Run("""
+            using ExcelGen;
+            [ExcelClass] public class Row : Lib.Person { [ExcelColumn] public int Id { get; set; } }
+            """, "App", library.ToReference());
+
+        Assert.Contains("EnableColumnAutoSize", library.GeneratedSource("Person_ExcelMapper.g.cs"), StringComparison.Ordinal);
+        Assert.DoesNotContain("EnableColumnAutoSize", app.GeneratedSource("Row_ExcelMapper.g.cs"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Project_without_models_can_export_referenced_models()
     {
         var library = GeneratorTestHarness.Run(LibrarySource, "Lib");

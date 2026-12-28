@@ -19,6 +19,7 @@ public class PublicNamesTests
                 "ExcelClassAttribute",
                 "ExcelColors",
                 "ExcelColumnAttribute",
+                "ExcelDefaultsAttribute",
                 "ExcelHorizontalAlignment",
                 "ExcelStyleWhenAttribute",
                 "ExcelTotal",
@@ -27,6 +28,17 @@ public class PublicNamesTests
             ],
             types.Select(static type => type.Name).Order(StringComparer.Ordinal));
         Assert.Equal("ExcelGen.Runtime", typeof(ExcelGenRuntime).Namespace);
+    }
+
+    [Fact]
+    public void Project_defaults_have_the_same_settings_as_a_class()
+    {
+        Assert.Equal(GetSettings(new ExcelClassAttribute()), GetSettings(new ExcelDefaultsAttribute()));
+
+        static IEnumerable<(string, Type, object?)> GetSettings(Attribute attribute) => attribute.GetType()
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Select(property => (property.Name, property.PropertyType, property.GetValue(attribute)))
+            .OrderBy(static setting => setting.Name, StringComparer.Ordinal);
     }
 
     [Fact]

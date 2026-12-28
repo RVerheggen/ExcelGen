@@ -3,7 +3,8 @@
 namespace ExcelGen;
 
 /// <summary>
-/// Specifies default Excel formatting and behavior for a class.
+/// Specifies default Excel formatting and behavior for a class. Settings that are left out follow
+/// <see cref="ExcelDefaultsAttribute"/>, if the project has one.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class ExcelClassAttribute : Attribute

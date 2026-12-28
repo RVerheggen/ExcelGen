@@ -32,6 +32,50 @@ WrapText | Supported | Set to `true` to continue long text on the next line, in 
 
 ---
 
+## ExcelDefaultsAttribute
+
+Sets defaults for all exports in a project, so you do not have to repeat them on every class. Available from version 1.1. It works in any file of the project, below the `using` lines and above the namespace. A separate `ExcelDefaults.cs` keeps it easy to find:
+
+```csharp
+using ExcelGen;
+
+[assembly: ExcelDefaults(
+    FontName = "Arial",
+    AutoSizeColumns = true,
+    HeaderBackgroundColor = "#1F4E79",
+    HeaderTextColor = ExcelColors.White)]
+```
+
+It has the same settings as `[ExcelClass]`. What a class sets itself goes first:
+
+```csharp
+[ExcelClass(AutoSizeColumns = false, HeaderBackgroundColor = null)]
+public class LogLine
+{
+}
+```
+
+This class still uses Arial and white header text, but has no automatic sizing and no header background.
+
+- The defaults apply to classes in the same project. Classes from another project follow the defaults of that project. You can [share them](#share-defaults-between-projects).
+- They are used while compiling, so they cannot be changed while the program runs.
+
+### Share defaults between projects
+
+Put `ExcelDefaults.cs` in the folder that contains your project folders, and add a file named `Directory.Build.targets` next to it:
+
+```xml
+<Project>
+  <ItemGroup Condition="'@(PackageReference->WithMetadataValue('Identity', 'ExcelGen'))' != ''">
+    <Compile Include="$(MSBuildThisFileDirectory)ExcelDefaults.cs" Link="ExcelDefaults.cs" />
+  </ItemGroup>
+</Project>
+```
+
+Every project below that folder that references the ExcelGen package now uses these defaults. Other projects are left alone. A project that uses the shared file cannot have its own `[assembly: ExcelDefaults]` as well, but its classes can still differ.
+
+---
+
 ## ExcelColumnAttribute
 
 Applied to a property to include it as an Excel column.

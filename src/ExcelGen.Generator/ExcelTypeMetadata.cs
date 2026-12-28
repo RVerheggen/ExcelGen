@@ -128,11 +128,24 @@ internal static class ExcelTypeMetadata
         };
     }
 
+    /// <summary>
+    /// Gets a setting of the class, or the default of the project when the class does not mention it. A class can
+    /// set <c>null</c> to go back to the built-in default.
+    /// </summary>
     public static string? GetClassArgument(INamedTypeSymbol type, string name)
     {
         var attribute = type.GetAttributes().FirstOrDefault(IsExcelClassAttribute);
-        return GetNamedArgument(attribute, name);
+        return attribute != null && attribute.NamedArguments.Any(pair => string.Equals(pair.Key, name, StringComparison.Ordinal))
+            ? GetNamedArgument(attribute, name)
+            : GetNamedArgument(GetDefaultsAttribute(type.ContainingAssembly), name);
     }
+
+    /// <summary>Gets a setting that is written on the class itself.</summary>
+    public static string? GetOwnClassArgument(INamedTypeSymbol type, string name) =>
+        GetNamedArgument(type.GetAttributes().FirstOrDefault(IsExcelClassAttribute), name);
+
+    public static AttributeData? GetDefaultsAttribute(IAssemblySymbol assembly) =>
+        assembly.GetAttributes().FirstOrDefault(static attribute => IsAttribute(attribute, GeneratorNames.ExcelDefaultsAttribute));
 
     public static (byte R, byte G, byte B)? ParseColor(string? color)
     {
@@ -285,6 +298,9 @@ internal static class ExcelTypeMetadata
             ? enumValue
             : null;
 
+    // Comparing the short name first avoids building the full name of every other attribute.
     private static bool IsAttribute(AttributeData attribute, string metadataName) =>
-        string.Equals(attribute.AttributeClass?.ToDisplayString(), metadataName, StringComparison.OrdinalIgnoreCase);
+        attribute.AttributeClass is { } type &&
+        metadataName.EndsWith(type.Name, StringComparison.Ordinal) &&
+        string.Equals(type.ToDisplayString(), metadataName, StringComparison.Ordinal);
 }

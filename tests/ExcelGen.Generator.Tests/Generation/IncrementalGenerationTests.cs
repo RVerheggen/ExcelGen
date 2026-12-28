@@ -49,6 +49,19 @@ public class IncrementalGenerationTests
     }
 
     [Fact]
+    public void Changing_the_project_defaults_regenerates_the_mappers_that_follow_them()
+    {
+        var result = GeneratorTestHarness.RunAfterEdit(
+            [Person, Book.Replace("[ExcelClass]", "[ExcelClass(FontName = \"Arial\")]", StringComparison.Ordinal), Entity, Defaults("Calibri")],
+            3,
+            Defaults("Verdana"));
+
+        Assert.Equal(["Person_ExcelMapper.g.cs"], ChangedSources(result));
+
+        static string Defaults(string font) => $"[assembly: ExcelGen.ExcelDefaults(FontName = \"{font}\")]";
+    }
+
+    [Fact]
     public void Removing_a_model_updates_only_the_dispatcher()
     {
         var result = GeneratorTestHarness.RunAfterEdit([Person, Book, Entity], 1, "namespace Demo;");
