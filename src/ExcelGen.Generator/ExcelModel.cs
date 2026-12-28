@@ -41,20 +41,27 @@ internal sealed record ExcelModel(
             IsEnabled(type, "AutoFilter"),
             ExcelTypeMetadata.GetClassArgument(type, "TotalLabel") ?? "Total",
             ExcelConditionalStyle.CreateAll(type),
-            new EquatableArray<ExcelColumnModel>(ExcelColumnOrdering.GetColumns(type).Select(CreateColumn)));
+            new EquatableArray<ExcelColumnModel>(ExcelColumnOrdering.GetColumns(type).Select(column => CreateColumn(type, column))));
 
     private static bool IsEnabled(INamedTypeSymbol type, string setting) =>
         bool.TryParse(ExcelTypeMetadata.GetClassArgument(type, setting), out var isEnabled) && isEnabled;
 
-    private static ExcelColumnModel CreateColumn(ExcelColumnInfo column) =>
-        new(
+    private static ExcelColumnModel CreateColumn(INamedTypeSymbol type, ExcelColumnInfo column)
+    {
+        var dateType = ExcelTypeMetadata.GetDateType(column.Property.Type);
+        var hasOwnFormat = ExcelTypeMetadata.HasColumnArgument(column.Property, "Format");
+        // Only these types can have a time in some rows and not in others.
+        var hasDateFormats = !hasOwnFormat && (dateType is ExcelDateType.DateTime or ExcelDateType.DateTimeOffset);
+        return new ExcelColumnModel(
             column.ExcelIndex,
             column.Property.Name,
             ExcelTypeMetadata.GetColumnName(column.Property),
             ExcelTypeMetadata.IsSupportedType(column.Property.Type),
             ExcelTypeMetadata.IsUnsignedLong(column.Property.Type),
             ExcelEnumModel.Create(column.Property.Type),
-            ExcelTypeMetadata.GetColumnFormat(column.Property),
+            hasOwnFormat ? ExcelTypeMetadata.GetColumnFormat(column.Property) : GetDefaultFormat(type, column.Property.Type, dateType),
+            hasDateFormats ? GetFormatSetting(type, "DateFormat") : null,
+            hasDateFormats ? GetFormatSetting(type, "DateTimeFormat") : null,
             ExcelTypeMetadata.GetColumnWidth(column.Property),
             bool.TryParse(ExcelTypeMetadata.GetColumnArgument(column.Property, "IsHidden"), out var isHidden) ? isHidden : null,
             ExcelTypeMetadata.GetColumnEnumArgument(column.Property, "HorizontalAlignment"),
@@ -68,6 +75,18 @@ internal sealed record ExcelModel(
                 ? !bool.TryParse(ExcelTypeMetadata.GetColumnArgument(column.Property, "IsLink"), out var isLink) || isLink
                 : null,
             ExcelBooleanModel.Create(column.Property),
-            ExcelTypeMetadata.GetDateType(column.Property.Type),
+            dateType,
             ExcelTypeMetadata.GetColumnTotal(column.Property));
+    }
+
+    private static string? GetDefaultFormat(INamedTypeSymbol type, ITypeSymbol propertyType, ExcelDateType dateType)
+    {
+        if (dateType == ExcelDateType.DateOnly)
+            return GetFormatSetting(type, "DateFormat");
+
+        return ExcelTypeMetadata.IsDecimalNumber(propertyType) ? GetFormatSetting(type, "DecimalFormat") : null;
+    }
+
+    private static string? GetFormatSetting(INamedTypeSymbol type, string setting) =>
+        ExcelTypeMetadata.GetClassArgument(type, setting) is { } format && !string.IsNullOrWhiteSpace(format) ? format : null;
 }

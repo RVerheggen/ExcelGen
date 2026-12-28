@@ -31,6 +31,10 @@ internal sealed class SheetColumn
     private FontMetrics? _headerFont;
 
     public string? Format { get; set; }
+
+    /// <summary>The formats of dates when the column has no <see cref="Format"/>, or null for the regional ones.</summary>
+    public DateFormats? DateFormats { get; set; }
+
     public ExcelHorizontalAlignment Horizontal { get; set; } = ExcelHorizontalAlignment.General;
     public ExcelVerticalAlignment Vertical { get; set; } = ExcelVerticalAlignment.Bottom;
     public bool? Wrap { get; set; }
@@ -108,8 +112,8 @@ internal sealed class SheetColumn
             Format = null
         }));
         Data = CellStart.Get(styles.GetIndex(style));
-        Date = GetDefaultFormat(style, ShortDateFormat, styles);
-        DateTime = GetDefaultFormat(style, ShortDateTimeFormat, styles);
+        Date = GetDefaultFormat(style, ShortDateFormat, styles, DateFormats?.Date);
+        DateTime = GetDefaultFormat(style, ShortDateTimeFormat, styles, DateFormats?.DateTime);
         Time = GetDefaultFormat(style, ElapsedTimeFormat, styles);
 
         for (var index = 1; _variantIndex == 0 && index < _variants?.Count; index++)
@@ -123,6 +127,7 @@ internal sealed class SheetColumn
     private void CopyUnsetSettings(SheetColumn column)
     {
         Format = column.Format;
+        DateFormats = column.DateFormats?.Copy();
         Horizontal = column.Horizontal;
         Vertical = column.Vertical;
         Wrap = column.Wrap;
@@ -156,7 +161,7 @@ internal sealed class SheetColumn
         {
             Font = style.Font with { Bold = true, Color = null },
             Fill = null,
-            Format = usesFormat ? Format : null,
+            Format = usesFormat ? GetFormat(Total?.DateSample) : null,
             BuiltInFormat = usesFormat && Format == null ? GetBuiltInFormat(Total?.DateSample) : 0
         }));
     }
@@ -169,7 +174,7 @@ internal sealed class SheetColumn
 
     public void MeasureTotal(double value, Utf8Writer writer, int length, bool usesFormat)
     {
-        var format = usesFormat ? Format : null;
+        var format = usesFormat ? GetFormat(Total?.DateSample) : null;
         if (format == null && Total?.DateSample is { } sample)
             MeasureText(sample.Length == ElapsedTimeSample.Length ? GetElapsedTimeSample(value) : sample, isBold: true);
         else
@@ -189,7 +194,7 @@ internal sealed class SheetColumn
         AddWidth(Measurer.Measure(value, writer, length));
 
     public void MeasureDate(double value, Utf8Writer writer, int length, string defaultSample) =>
-        AddWidth(Format == null ? DataFont.Measure(defaultSample) : Measurer.Measure(value, writer, length));
+        AddWidth(GetDateMeasurer(defaultSample)?.Measure(value, writer, length) ?? DataFont.Measure(defaultSample));
 
     /// <summary>Makes room for dates without looking at them, unless the normal width is enough.</summary>
     public void ReserveDateWidth(double normalPixels)
@@ -200,10 +205,20 @@ internal sealed class SheetColumn
         var isTotal = Total is { Kind: not ExcelTotal.Count };
         var font = isTotal || _variants?.Exists(static variant => variant.IsBold) == true ? HeaderFont : DataFont;
         var sample = isTotal && DateSample is ElapsedTimeSample ? LongElapsedTimeSample : DateSample;
-        var pixels = Format == null ? font.Measure(sample) : new NumberFormatMeasurer(Format, font).DateWidth;
+        var pixels = MeasureSample(sample, font);
+        if (DateSample is DateTimeSample) // Also has dates without a time, which can have a longer format.
+            pixels = Math.Max(pixels, MeasureSample(DateOnlySample, font));
         if (pixels > normalPixels)
             AddWidth(pixels);
     }
+
+    private double MeasureSample(string sample, FontMetrics font) =>
+        GetFormat(sample) is { } format ? new NumberFormatMeasurer(format, font).DateWidth : font.Measure(sample);
+
+    private string? GetFormat(string? dateSample) => Format ?? DateFormats?.Get(dateSample);
+
+    private NumberFormatMeasurer? GetDateMeasurer(string dateSample) =>
+        Format == null ? DateFormats?.GetMeasurer(dateSample, DataFont) : Measurer;
 
     private FontMetrics DataFont => _dataFont ??= new FontMetrics(Font);
     private FontMetrics HeaderFont => _headerFont ??= new FontMetrics(Font with { Bold = true });
@@ -221,8 +236,8 @@ internal sealed class SheetColumn
 
     private void AddWidth(double pixels) => WidestPixels = Math.Max(WidestPixels, pixels);
 
-    private CellStart GetDefaultFormat(CellStyle style, int builtInFormat, StyleTable styles) =>
-        Format == null ? CellStart.Get(styles.GetIndex(style with { BuiltInFormat = builtInFormat })) : Data;
+    private CellStart GetDefaultFormat(CellStyle style, int builtInFormat, StyleTable styles, string? format = null) =>
+        Format == null ? CellStart.Get(styles.GetIndex(style with { Format = format, BuiltInFormat = builtInFormat })) : Data;
 
     private static int GetBuiltInFormat(string? dateSample) => dateSample switch
     {
