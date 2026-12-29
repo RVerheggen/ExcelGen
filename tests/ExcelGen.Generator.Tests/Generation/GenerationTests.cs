@@ -156,9 +156,11 @@ public class GenerationTests
                 .OfType<Microsoft.CodeAnalysis.CSharp.Syntax.ClassDeclarationSyntax>()
                 .ToArray();
             Assert.NotEmpty(classes);
-            Assert.All(classes, static declaration => Assert.Matches(
+
+            // A partial class can only have the attribute on one of its parts.
+            Assert.All(classes.GroupBy(static declaration => declaration.Identifier.Text), static parts => Assert.Matches(
                 """GeneratedCode\("ExcelGen", "\d+\.\d+\.\d+[^"+]*"\)""",
-                declaration.AttributeLists.ToString()));
+                string.Concat(parts.Select(static declaration => declaration.AttributeLists.ToString()))));
         }
     }
 }

@@ -92,7 +92,7 @@ public static partial class ExcelGenRuntime
     public static void CompleteRow(ExcelWorksheet worksheet, int row) => Unwrap(worksheet).CompleteRow(row);
 
     /// <summary>
-    /// Calculate a total for an Excel column, for use by <see cref="WriteTotals"/>.
+    /// Calculate a total for an Excel column, for use by the methods that write totals.
     /// </summary>
     public static void SetColumnTotal(ExcelWorksheet worksheet, int col, ExcelTotal total)
     {

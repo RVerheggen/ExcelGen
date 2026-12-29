@@ -82,6 +82,21 @@ To use the same look for all exports in a project, set defaults once (from versi
 
 From version 1.2, this also works for the [formats of dates and decimals](docs/Attributes.md#default-formats). [Classes can still differ](docs/Attributes.md#exceldefaultsattribute) from these defaults.
 
+### Different columns per export
+
+From version 1.3, a single export can rename, hide or leave out columns, for example to keep salaries from some users:
+
+```csharp
+people.ToExcel(columns =>
+{
+    columns.Name.Header = "Naam";
+    if (!user.IsManager)
+        columns.Salary.Remove();
+}).SaveAs("people.xlsx");
+```
+
+See [Column choices](docs/ColumnChoices.md) for all options.
+
 ### Streams and smaller files
 
 ```csharp
@@ -169,6 +184,7 @@ Several projects in a solution can use ExcelGen and reference each other. Each m
 ## Documentation
 
 - [Attributes](docs/Attributes.md): all options and supported property types
+- [Column choices](docs/ColumnChoices.md): rename, hide or leave out columns in a single export
 - [Column ordering](docs/ColumnOrdering.md)
 - [Diagnostics](docs/Diagnostics.md): the errors and warnings, and how they affect generation
 - [Benchmarks](docs/Benchmarks.md)
