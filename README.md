@@ -183,6 +183,8 @@ Several projects in a solution can use ExcelGen and reference each other. Each m
 
 ## Documentation
 
+These pages are also on the [documentation site](https://rverheggen.github.io/ExcelGen/), with search and an API reference:
+
 - [Attributes](docs/Attributes.md): all options and supported property types
 - [Column choices](docs/ColumnChoices.md): rename, hide or leave out columns in a single export
 - [Column ordering](docs/ColumnOrdering.md)
