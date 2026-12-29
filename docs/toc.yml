@@ -2,6 +2,8 @@
   href: index.md
 - name: Attributes
   href: Attributes.md
+- name: Column choices
+  href: ColumnChoices.md
 - name: Column ordering
   href: ColumnOrdering.md
 - name: Diagnostics
