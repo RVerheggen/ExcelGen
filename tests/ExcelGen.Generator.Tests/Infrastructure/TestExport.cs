@@ -57,10 +57,14 @@ internal static class TestExport
     }
 
     /// <summary>Returns the text of every file in the workbook.</summary>
-    public static SortedDictionary<string, string> ReadParts(ExcelWorkbook workbook)
-    {
+    public static SortedDictionary<string, string> ReadParts(ExcelWorkbook workbook) =>
         // Rows that come in asynchronously cannot be saved synchronously. Everything here completes immediately.
-        using var stream = new MemoryStream(workbook.ToByteArrayAsync(cancellationToken: CancellationToken.None).GetAwaiter().GetResult());
+        ReadParts(workbook.ToByteArrayAsync(cancellationToken: CancellationToken.None).GetAwaiter().GetResult());
+
+    /// <summary>Returns the text of every file in the workbook. The bytes also contain the time of saving.</summary>
+    public static SortedDictionary<string, string> ReadParts(byte[] workbook)
+    {
+        using var stream = new MemoryStream(workbook);
         using var archive = new ZipArchive(stream);
         var parts = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var entry in archive.Entries)
