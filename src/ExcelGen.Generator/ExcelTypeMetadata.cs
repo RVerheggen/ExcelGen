@@ -260,7 +260,7 @@ internal static class ExcelTypeMetadata
         SymbolEqualityComparer.Default.Equals(member.ContainingAssembly, type.ContainingAssembly);
 
     // An override without its own attribute uses the attribute of the property it overrides.
-    private static AttributeData? GetColumnAttribute(IPropertySymbol property)
+    public static AttributeData? GetColumnAttribute(IPropertySymbol property)
     {
         for (var current = property; current != null; current = current.OverriddenProperty)
         {
