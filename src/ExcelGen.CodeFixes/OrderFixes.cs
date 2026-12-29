@@ -17,17 +17,17 @@ internal static class OrderFixes
     public static IEnumerable<ExcelQuickFix> Create(INamedTypeSymbol type, CancellationToken cancellationToken)
     {
         var edits = new List<SourceEdit>();
-        foreach (var (property, order) in GetNewOrders(ExcelTypeMetadata.GetMappableProperties(type)))
+        foreach (var (column, order) in GetNewOrders(ExcelColumnSource.GetAll(type)))
         {
-            if (ExcelTypeMetadata.GetColumnOrder(property) == order)
+            if (ExcelTypeMetadata.GetColumnOrder(column) == order)
                 continue;
 
-            // Other classes can use an inherited property too, and a constant can be used elsewhere.
-            if (!SymbolEqualityComparer.Default.Equals(property.ContainingType, type) ||
-                AttributeEdits.GetColumn(property, cancellationToken) is not { } attribute ||
+            // Other classes can use an inherited property or attribute too, and a constant can be used elsewhere.
+            if (!SymbolEqualityComparer.Default.Equals(column.Property.ContainingType, type) ||
+                !column.Property.GetAttributes().Contains(column.Attribute) ||
+                column.Attribute.ApplicationSyntaxReference?.GetSyntax(cancellationToken) is not AttributeSyntax attribute ||
                 AttributeEdits.GetArgument(attribute, "Order") is not { } argument ||
-                !IsNumber(argument.Expression) ||
-                !SymbolEqualityComparer.Default.Equals(property, FindOwner(property)))
+                !IsNumber(argument.Expression))
             {
                 yield break;
             }
@@ -40,12 +40,12 @@ internal static class OrderFixes
     }
 
     /// <summary>Follows the rules of the generator: columns without an order fill the first free places.</summary>
-    private static IEnumerable<(IPropertySymbol Property, int Order)> GetNewOrders(IReadOnlyList<IPropertySymbol> properties)
+    private static IEnumerable<(ExcelColumnSource Column, int Order)> GetNewOrders(IReadOnlyList<ExcelColumnSource> columns)
     {
-        var numbered = new Queue<IPropertySymbol>(properties
-            .Where(static property => ExcelTypeMetadata.GetColumnOrder(property) != null)
-            .OrderBy(static property => ExcelTypeMetadata.GetColumnOrder(property)));
-        var others = properties.Count - numbered.Count;
+        var numbered = new Queue<ExcelColumnSource>(columns
+            .Where(static column => ExcelTypeMetadata.GetColumnOrder(column) != null)
+            .OrderBy(static column => ExcelTypeMetadata.GetColumnOrder(column)));
+        var others = columns.Count - numbered.Count;
         for (var order = 1; numbered.Count > 0; order++)
         {
             if (others > 0 && ExcelTypeMetadata.GetColumnOrder(numbered.Peek()) > order)
@@ -53,15 +53,6 @@ internal static class OrderFixes
             else
                 yield return (numbered.Dequeue(), order);
         }
-    }
-
-    // An override can get its order from the property that it overrides.
-    private static IPropertySymbol? FindOwner(IPropertySymbol property)
-    {
-        var current = property;
-        while (current != null && !current.GetAttributes().Any(ExcelTypeMetadata.IsExcelColumnAttribute))
-            current = current.OverriddenProperty;
-        return current;
     }
 
     private static bool IsNumber(ExpressionSyntax expression) =>

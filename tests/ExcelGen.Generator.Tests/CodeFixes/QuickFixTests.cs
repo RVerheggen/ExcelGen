@@ -289,6 +289,55 @@ public sealed class QuickFixTests
             Assert.Equal(Create(expected), Assert.Single(await QuickFix.ApplyAsync("EXCELGEN023", Create(formula))));
     }
 
+    [Theory]
+    [InlineData("Nam", "Name")]
+    [InlineData("name", "Name")]
+    [InlineData("Adress.City", "Address.City")]
+    [InlineData("Address?.City", "Address.City")]
+    [InlineData("Customer.Address.Ctiy", "Address.City")]
+    [InlineData("Customer", null)]
+    [InlineData("Address.Zip", null)]
+    [InlineData("", null)]
+    public async Task Corrects_paths(string path, string? expected)
+    {
+        static string Create(string path) => $$"""
+            using ExcelGen;
+            public interface IPlace { string City { get; } }
+            public interface IAddress : IPlace { }
+            public class Customer { public string Name { get; set; } = ""; public IAddress? Address { get; set; } }
+            [ExcelClass] public class Row
+            {
+                [ExcelColumn(Path = "Name.Length")]
+                [ExcelColumn(Path = "{{path}}", Name = "A")]
+                public Customer? Customer { get; set; }
+            }
+            """;
+
+        if (expected == null)
+            Assert.Empty(await QuickFix.GetTitlesAsync("EXCELGEN024", Create(path)));
+        else
+            Assert.Equal(Create(expected), Assert.Single(await QuickFix.ApplyAsync("EXCELGEN024", Create(path))));
+    }
+
+    [Fact]
+    public async Task Fixes_the_right_column_of_a_property()
+    {
+        static string Create(string settings, string formula) => $$"""
+            using ExcelGen;
+            public class Data { public int A { get; set; } public int B { get; set; } }
+            [ExcelClass] public class Row
+            {
+                [ExcelColumn(Path = "A", Width = 10)] [ExcelColumn(Path = "B"{{settings}})] public Data? Data { get; set; }
+                [ExcelColumn(Formula = "{{formula}}")] public int Sum { get; set; }
+            }
+            """;
+
+        Assert.Equal(["Remove Width"], await QuickFix.GetTitlesAsync("EXCELGEN009", Create(", Width = 0", "1")));
+        Assert.Equal(Create("", "1"), Assert.Single(await QuickFix.ApplyAsync("EXCELGEN009", Create(", Width = 0", "1"))));
+        Assert.Equal(Create("", "{DataA} + 1"), Assert.Single(await QuickFix.ApplyAsync("EXCELGEN023", Create("", "{Data.A} + 1"))));
+        Assert.Equal(Create(", Order = 1", "1"), Assert.Single(await QuickFix.ApplyAsync("EXCELGEN006", Create(", Order = 0", "1"))));
+    }
+
     [Fact]
     public async Task Fixes_a_whole_project_at_once()
     {

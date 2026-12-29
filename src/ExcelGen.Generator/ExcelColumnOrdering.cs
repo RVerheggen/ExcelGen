@@ -9,68 +9,68 @@ internal static class ExcelColumnOrdering
 {
     public static IReadOnlyList<ExcelColumnInfo> GetColumns(INamedTypeSymbol type)
     {
-        var properties = ExcelTypeMetadata.GetMappableProperties(type);
-        if (properties.Length == 0)
+        var columns = ExcelColumnSource.GetAll(type);
+        if (columns.Length == 0)
             return Array.Empty<ExcelColumnInfo>();
 
-        var orders = properties.Select(ExcelTypeMetadata.GetColumnOrder).ToArray();
+        var orders = columns.Select(ExcelTypeMetadata.GetColumnOrder).ToArray();
         var maximumOrder = orders.Where(static order => order is >= 1).DefaultIfEmpty(0).Max() ?? 0;
-        var result = new ExcelColumnInfo?[Math.Max(properties.Length, maximumOrder)];
-        var placed = new bool[properties.Length];
+        var result = new ExcelColumnInfo?[Math.Max(columns.Length, maximumOrder)];
+        var placed = new bool[columns.Length];
 
-        PlaceExplicitColumns(properties, orders, result, placed);
-        FillEmptySlots(properties, orders, result, placed);
+        PlaceExplicitColumns(columns, orders, result, placed);
+        FillEmptySlots(columns, orders, result, placed);
         return result.OfType<ExcelColumnInfo>().ToArray();
     }
 
     private static void PlaceExplicitColumns(
-        IReadOnlyList<IPropertySymbol> properties,
+        IReadOnlyList<ExcelColumnSource> columns,
         IReadOnlyList<int?> orders,
         IList<ExcelColumnInfo?> result,
         IList<bool> placed)
     {
-        for (var index = 0; index < properties.Count; index++)
+        for (var index = 0; index < columns.Count; index++)
         {
             var order = orders[index];
             if (order is not >= 1 || result[order.Value - 1] != null)
                 continue;
 
-            result[order.Value - 1] = CreateColumn(properties[index], order, index, order.Value);
+            result[order.Value - 1] = CreateColumn(columns[index], order, index, order.Value);
             placed[index] = true;
         }
     }
 
     private static void FillEmptySlots(
-        IReadOnlyList<IPropertySymbol> properties,
+        IReadOnlyList<ExcelColumnSource> columns,
         IReadOnlyList<int?> orders,
         IList<ExcelColumnInfo?> result,
         IReadOnlyList<bool> placed)
     {
-        var propertyIndex = 0;
-        for (var excelIndex = 0; excelIndex < result.Count && propertyIndex < properties.Count; excelIndex++)
+        var columnIndex = 0;
+        for (var excelIndex = 0; excelIndex < result.Count && columnIndex < columns.Count; excelIndex++)
         {
             if (result[excelIndex] != null)
                 continue;
 
-            while (propertyIndex < properties.Count && placed[propertyIndex])
-                propertyIndex++;
+            while (columnIndex < columns.Count && placed[columnIndex])
+                columnIndex++;
 
-            if (propertyIndex >= properties.Count)
+            if (columnIndex >= columns.Count)
                 continue;
 
             result[excelIndex] = CreateColumn(
-                properties[propertyIndex],
-                orders[propertyIndex],
-                propertyIndex,
+                columns[columnIndex],
+                orders[columnIndex],
+                columnIndex,
                 excelIndex + 1);
-            propertyIndex++;
+            columnIndex++;
         }
     }
 
     private static ExcelColumnInfo CreateColumn(
-        IPropertySymbol property,
+        ExcelColumnSource column,
         int? explicitOrder,
         int declarationIndex,
         int excelIndex) =>
-        new(property, explicitOrder, declarationIndex, excelIndex);
+        new(column, explicitOrder, declarationIndex, excelIndex);
 }

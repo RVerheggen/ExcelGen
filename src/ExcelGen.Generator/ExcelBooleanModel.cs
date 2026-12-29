@@ -1,5 +1,3 @@
-using Microsoft.CodeAnalysis;
-
 namespace ExcelGen.Generator;
 
 /// <summary>
@@ -7,11 +5,11 @@ namespace ExcelGen.Generator;
 /// </summary>
 internal sealed record ExcelBooleanModel(ExcelBooleanStyle Style, string? TrueText, string? FalseText)
 {
-    public static ExcelBooleanModel? Create(IPropertySymbol property) =>
-        ExcelTypeMetadata.IsBoolean(property.Type)
+    public static ExcelBooleanModel? Create(ExcelColumnSource column) =>
+        ExcelTypeMetadata.IsBoolean(column.Type)
             ? new ExcelBooleanModel(
-                (ExcelBooleanStyle)(ExcelTypeMetadata.GetColumnEnumArgument(property, "BooleanStyle") ?? 0),
-                ExcelTypeMetadata.GetColumnArgument(property, "TrueText"),
-                ExcelTypeMetadata.GetColumnArgument(property, "FalseText"))
+                (ExcelBooleanStyle)(ExcelTypeMetadata.GetColumnEnumArgument(column, "BooleanStyle") ?? 0),
+                ExcelTypeMetadata.GetColumnArgument(column, "TrueText"),
+                ExcelTypeMetadata.GetColumnArgument(column, "FalseText"))
             : null;
 }

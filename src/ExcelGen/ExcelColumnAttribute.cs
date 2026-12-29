@@ -3,9 +3,10 @@
 namespace ExcelGen;
 
 /// <summary>
-/// Specifies Excel formatting and behavior for a class property.
+/// Specifies Excel formatting and behavior for a class property. Use it more than once to show several values of an
+/// object, each with its own <see cref="Path"/>.
 /// </summary>
-[AttributeUsage(AttributeTargets.Property)]
+[AttributeUsage(AttributeTargets.Property, AllowMultiple = true)]
 public sealed class ExcelColumnAttribute : Attribute
 {
     /// <summary>
@@ -13,6 +14,12 @@ public sealed class ExcelColumnAttribute : Attribute
     /// Explicit values cannot be empty or whitespace.
     /// </summary>
     public string? Name { get; set; }
+
+    /// <summary>
+    /// The value to show of an object in this property, such as "Name" or "Address.City". The cell is empty when one of
+    /// the objects is null. The column is called after the property and the path, such as CustomerAddressCity.
+    /// </summary>
+    public string? Path { get; set; }
 
     /// <summary>
     /// Excel number format (e.g. "yyyy-MM-dd", "#,##0.00"). Goes before the formats of the class and the project; use null

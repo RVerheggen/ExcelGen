@@ -93,6 +93,18 @@ public decimal Amount => Price * Quantity;
 
 Mistakes in formulas are compiler errors. See [Formulas](docs/Formulas.md) for details.
 
+### Values of other objects
+
+From version 1.4, columns can show values of an object in a property:
+
+```csharp
+[ExcelColumn(Path = "Name", Name = "Customer")]
+[ExcelColumn(Path = "Address.City", Name = "City")]
+public Customer? Customer { get; set; }
+```
+
+See [Nested properties](docs/NestedProperties.md) for details.
+
 ### Different columns per export
 
 From version 1.3, a single export can rename, hide or leave out columns, for example to keep salaries from some users:
@@ -198,6 +210,7 @@ These pages are also on the [documentation site](https://rverheggen.github.io/Ex
 
 - [Attributes](docs/Attributes.md): all options and supported property types
 - [Column choices](docs/ColumnChoices.md): rename, hide or leave out columns in a single export
+- [Nested properties](docs/NestedProperties.md): show values of other objects
 - [Formulas](docs/Formulas.md): let Excel calculate columns
 - [Column ordering](docs/ColumnOrdering.md)
 - [Diagnostics](docs/Diagnostics.md): the errors and warnings, and how they affect generation

@@ -16,7 +16,7 @@ internal static class ExcelTypeMetadata
     public static IPropertySymbol[] GetMappableProperties(INamedTypeSymbol type) =>
         GetAnnotatedProperties(type).Where(IsMappableProperty).ToArray();
 
-    public static bool IsColumn(IPropertySymbol property) => GetColumnAttribute(property) != null;
+    public static bool IsColumn(IPropertySymbol property) => GetColumnAttributes(property).Count > 0;
 
     public static bool IsMappableProperty(IPropertySymbol property) =>
         !property.IsStatic &&
@@ -164,20 +164,20 @@ internal static class ExcelTypeMetadata
             : null;
     }
 
-    public static int? GetColumnOrder(IPropertySymbol property)
+    public static int? GetColumnOrder(ExcelColumnSource column)
     {
-        var value = GetColumnArgument(property, "Order");
+        var value = GetColumnArgument(column, "Order");
         return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var order) ? order : null;
     }
 
-    public static string GetColumnName(IPropertySymbol property) =>
-        GetColumnArgument(property, "Name") ?? property.Name;
+    public static string GetColumnName(ExcelColumnSource column) =>
+        GetColumnArgument(column, "Name") ?? column.Name;
 
-    public static string? GetColumnFormat(IPropertySymbol property) => GetColumnArgument(property, "Format");
+    public static string? GetColumnFormat(ExcelColumnSource column) => GetColumnArgument(column, "Format");
 
-    public static string? GetColumnWidth(IPropertySymbol property)
+    public static string? GetColumnWidth(ExcelColumnSource column)
     {
-        var value = GetColumnArgument(property, "Width");
+        var value = GetColumnArgument(column, "Width");
         return double.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out var width)
             ? width.ToString(CultureInfo.InvariantCulture)
             : null;
@@ -195,19 +195,19 @@ internal static class ExcelTypeMetadata
     public static int? GetClassEnumArgument(INamedTypeSymbol type, string name) =>
         ParseEnumValue(GetClassArgument(type, name));
 
-    public static int? GetColumnEnumArgument(IPropertySymbol property, string name) =>
-        ParseEnumValue(GetColumnArgument(property, name));
+    public static int? GetColumnEnumArgument(ExcelColumnSource column, string name) =>
+        ParseEnumValue(GetColumnArgument(column, name));
 
-    public static ExcelTotal GetColumnTotal(IPropertySymbol property) =>
-        (ExcelTotal)(GetColumnEnumArgument(property, "Total") ?? 0);
+    public static ExcelTotal GetColumnTotal(ExcelColumnSource column) =>
+        (ExcelTotal)(GetColumnEnumArgument(column, "Total") ?? 0);
 
     /// <summary>Whether the attribute sets this argument, also when it sets it to null.</summary>
-    public static bool HasColumnArgument(IPropertySymbol property, string name) =>
-        GetColumnAttribute(property)?.NamedArguments.Any(pair => string.Equals(pair.Key, name, StringComparison.Ordinal)) == true;
+    public static bool HasColumnArgument(ExcelColumnSource column, string name) =>
+        column.Attribute.NamedArguments.Any(pair => string.Equals(pair.Key, name, StringComparison.Ordinal));
 
-    public static string? GetColumnArgument(IPropertySymbol property, string name)
+    public static string? GetColumnArgument(ExcelColumnSource column, string name)
     {
-        return GetNamedArgument(GetColumnAttribute(property), name);
+        return GetNamedArgument(column.Attribute, name);
     }
 
     /// <summary>
@@ -259,16 +259,20 @@ internal static class ExcelTypeMetadata
         member.DeclaredAccessibility is Accessibility.Internal or Accessibility.ProtectedOrInternal &&
         SymbolEqualityComparer.Default.Equals(member.ContainingAssembly, type.ContainingAssembly);
 
-    // An override without its own attribute uses the attribute of the property it overrides.
-    public static AttributeData? GetColumnAttribute(IPropertySymbol property)
+    /// <summary>
+    /// Returns the attributes that make columns of a property. An override without its own uses those of the property it
+    /// overrides.
+    /// </summary>
+    public static IReadOnlyList<AttributeData> GetColumnAttributes(IPropertySymbol property)
     {
         for (var current = property; current != null; current = current.OverriddenProperty)
         {
-            if (current.GetAttributes().FirstOrDefault(IsExcelColumnAttribute) is { } attribute)
-                return attribute;
+            var attributes = current.GetAttributes().Where(IsExcelColumnAttribute).ToArray();
+            if (attributes.Length > 0)
+                return attributes;
         }
 
-        return null;
+        return [];
     }
 
     // An override may declare only a setter and inherit its getter.

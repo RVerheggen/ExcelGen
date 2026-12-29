@@ -21,6 +21,7 @@
     <ItemGroup>
         <Compile Include="..\ExcelGen.Generator\EquatableArray.cs" LinkBase="Shared" />
         <Compile Include="..\ExcelGen.Generator\ExcelColumnInfo.cs" LinkBase="Shared" />
+        <Compile Include="..\ExcelGen.Generator\ExcelColumnSource.cs" LinkBase="Shared" />
         <Compile Include="..\ExcelGen.Generator\ExcelDateType.cs" LinkBase="Shared" />
         <Compile Include="..\ExcelGen.Generator\ExcelFormula*.cs" Exclude="..\ExcelGen.Generator\ExcelFormulaValidator.cs" LinkBase="Shared" />
         <Compile Include="..\ExcelGen.Generator\ExcelFunctions.cs" LinkBase="Shared" />

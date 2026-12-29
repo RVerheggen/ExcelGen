@@ -54,36 +54,38 @@ internal sealed record ExcelModel(
 
     private static ExcelColumnModel CreateColumn(INamedTypeSymbol type, ExcelColumnInfo column, IReadOnlyList<ExcelColumnInfo> columns)
     {
-        var dateType = ExcelTypeMetadata.GetDateType(column.Property.Type);
-        var hasOwnFormat = ExcelTypeMetadata.HasColumnArgument(column.Property, "Format");
+        var source = column.Source;
+        var dateType = ExcelTypeMetadata.GetDateType(source.Type);
+        var hasOwnFormat = ExcelTypeMetadata.HasColumnArgument(source, "Format");
         // Only these types can have a time in some rows and not in others.
         var hasDateFormats = !hasOwnFormat && (dateType is ExcelDateType.DateTime or ExcelDateType.DateTimeOffset);
         return new ExcelColumnModel(
             column.ExcelIndex,
-            column.Property.Name,
-            ExcelTypeMetadata.GetColumnName(column.Property),
-            ExcelTypeMetadata.IsSupportedType(column.Property.Type),
-            ExcelTypeMetadata.IsUnsignedLong(column.Property.Type),
-            ExcelEnumModel.Create(column.Property.Type),
-            hasOwnFormat ? ExcelTypeMetadata.GetColumnFormat(column.Property) : GetDefaultFormat(type, column.Property.Type, dateType),
+            source.Name,
+            ExcelTypeMetadata.GetColumnName(source),
+            ExcelTypeMetadata.IsSupportedType(source.Type),
+            ExcelTypeMetadata.IsUnsignedLong(source.Type),
+            ExcelEnumModel.Create(source.Type),
+            hasOwnFormat ? ExcelTypeMetadata.GetColumnFormat(source) : GetDefaultFormat(type, source.Type, dateType),
             hasDateFormats ? GetFormatSetting(type, "DateFormat") : null,
             hasDateFormats ? GetFormatSetting(type, "DateTimeFormat") : null,
-            ExcelTypeMetadata.GetColumnWidth(column.Property),
-            bool.TryParse(ExcelTypeMetadata.GetColumnArgument(column.Property, "IsHidden"), out var isHidden) ? isHidden : null,
-            ExcelTypeMetadata.GetColumnEnumArgument(column.Property, "HorizontalAlignment"),
-            ExcelTypeMetadata.GetColumnEnumArgument(column.Property, "VerticalAlignment"),
-            ExcelTypeMetadata.GetBooleanArgument(ExcelTypeMetadata.GetColumnArgument(column.Property, "WrapText")),
-            ExcelTypeMetadata.ParseColor(ExcelTypeMetadata.GetColumnArgument(column.Property, "TextColor")),
-            ExcelTypeMetadata.ParseColor(ExcelTypeMetadata.GetColumnArgument(column.Property, "BackgroundColor")),
-            ExcelConditionalStyle.CreateAll(column.Property),
-            ExcelTypeMetadata.TryGetNullableUnderlyingType(column.Property.Type, out _),
-            ExcelTypeMetadata.IsUri(column.Property.Type)
-                ? !bool.TryParse(ExcelTypeMetadata.GetColumnArgument(column.Property, "IsLink"), out var isLink) || isLink
+            ExcelTypeMetadata.GetColumnWidth(source),
+            bool.TryParse(ExcelTypeMetadata.GetColumnArgument(source, "IsHidden"), out var isHidden) ? isHidden : null,
+            ExcelTypeMetadata.GetColumnEnumArgument(source, "HorizontalAlignment"),
+            ExcelTypeMetadata.GetColumnEnumArgument(source, "VerticalAlignment"),
+            ExcelTypeMetadata.GetBooleanArgument(ExcelTypeMetadata.GetColumnArgument(source, "WrapText")),
+            ExcelTypeMetadata.ParseColor(ExcelTypeMetadata.GetColumnArgument(source, "TextColor")),
+            ExcelTypeMetadata.ParseColor(ExcelTypeMetadata.GetColumnArgument(source, "BackgroundColor")),
+            ExcelConditionalStyle.CreateAll(source.Property),
+            ExcelTypeMetadata.TryGetNullableUnderlyingType(source.Type, out _),
+            ExcelTypeMetadata.IsUri(source.Type)
+                ? !bool.TryParse(ExcelTypeMetadata.GetColumnArgument(source, "IsLink"), out var isLink) || isLink
                 : null,
-            ExcelBooleanModel.Create(column.Property),
+            ExcelBooleanModel.Create(source),
             dateType,
-            ExcelTypeMetadata.GetColumnTotal(column.Property),
-            ExcelFormula.CreateModel(column.Property, columns));
+            ExcelTypeMetadata.GetColumnTotal(source),
+            ExcelFormula.CreateModel(source, columns),
+            ExcelPathModel.Create(source));
     }
 
     private static string? GetDefaultFormat(INamedTypeSymbol type, ITypeSymbol propertyType, ExcelDateType dateType)

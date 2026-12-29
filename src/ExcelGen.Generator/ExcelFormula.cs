@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Microsoft.CodeAnalysis;
 
 namespace ExcelGen.Generator;
 
@@ -16,12 +15,12 @@ internal sealed class ExcelFormula(IReadOnlyList<string> texts, IReadOnlyList<st
     public IReadOnlyList<string> Names { get; } = names;
 
     /// <summary>Returns the formula as it is written, or null when the column has none.</summary>
-    public static string? GetText(IPropertySymbol property) => ExcelTypeMetadata.GetColumnArgument(property, "Formula");
+    public static string? GetText(ExcelColumnSource column) => ExcelTypeMetadata.GetColumnArgument(column, "Formula");
 
     /// <summary>Returns null for a column without a formula. Expects a formula without problems.</summary>
-    public static ExcelFormulaModel? CreateModel(IPropertySymbol property, IReadOnlyList<ExcelColumnInfo> columns)
+    public static ExcelFormulaModel? CreateModel(ExcelColumnSource column, IReadOnlyList<ExcelColumnInfo> columns)
     {
-        if (GetText(property) is not { } text || !ExcelFormulaParser.TryParse(text, out var formula, out _))
+        if (GetText(column) is not { } text || !ExcelFormulaParser.TryParse(text, out var formula, out _))
             return null;
 
         return new ExcelFormulaModel(
@@ -43,7 +42,7 @@ internal sealed class ExcelFormula(IReadOnlyList<string> texts, IReadOnlyList<st
             var first = IndexOf(columns, Names[index - 1]);
             var last = IndexOf(columns, Names[index]);
             for (var between = Math.Min(first, last) + 1; between < Math.Max(first, last); between++)
-                yield return columns[between].Property.Name;
+                yield return columns[between].Source.Name;
         }
     }
 
@@ -51,7 +50,7 @@ internal sealed class ExcelFormula(IReadOnlyList<string> texts, IReadOnlyList<st
     {
         for (var index = 0; index < columns.Count; index++)
         {
-            if (string.Equals(columns[index].Property.Name, name, StringComparison.Ordinal))
+            if (string.Equals(columns[index].Source.Name, name, StringComparison.Ordinal))
                 return index;
         }
 

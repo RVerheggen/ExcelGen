@@ -10,42 +10,42 @@ namespace ExcelGen.Generator;
 /// </summary>
 internal static class ExcelFormulaValidator
 {
-    public static IEnumerable<(IPropertySymbol Property, string Problem)> GetProblems(INamedTypeSymbol type)
+    public static IEnumerable<(ExcelColumnSource Column, string Problem)> GetProblems(INamedTypeSymbol type)
     {
         var columns = ExcelColumnOrdering.GetColumns(type);
         var formulas = new Dictionary<string, ExcelFormula>(StringComparer.Ordinal);
-        foreach (var property in columns.Select(static column => column.Property))
+        foreach (var source in columns.Select(static column => column.Source))
         {
-            if (ExcelFormula.GetText(property) is not { } text)
+            if (ExcelFormula.GetText(source) is not { } text)
                 continue;
 
-            if (GetValueProblem(property) is { } valueProblem)
-                yield return (property, valueProblem);
+            if (GetValueProblem(source) is { } valueProblem)
+                yield return (source, valueProblem);
             else if (!ExcelFormulaParser.TryParse(text, out var formula, out var problem))
-                yield return (property, problem);
-            else if (formula.Names.FirstOrDefault(name => !columns.Any(column => string.Equals(column.Property.Name, name, StringComparison.Ordinal))) is { } unknown)
-                yield return (property, $"'{unknown}' is not a property with [ExcelColumn]");
+                yield return (source, problem);
+            else if (formula.Names.FirstOrDefault(name => !columns.Any(column => string.Equals(column.Source.Name, name, StringComparison.Ordinal))) is { } unknown)
+                yield return (source, $"'{unknown}' is not a property with [ExcelColumn]");
             else
-                formulas.Add(property.Name, formula);
+                formulas.Add(source.Name, formula);
         }
 
-        foreach (var property in columns.Select(static column => column.Property).Where(property => formulas.ContainsKey(property.Name)))
+        foreach (var source in columns.Select(static column => column.Source).Where(source => formulas.ContainsKey(source.Name)))
         {
-            if (FindCircle(property.Name, formulas, columns) is { } circle)
-                yield return (property, circle);
+            if (FindCircle(source.Name, formulas, columns) is { } circle)
+                yield return (source, circle);
         }
     }
 
     // The result of a formula is shown as it is, so it cannot become a link, checkbox or another text.
-    private static string? GetValueProblem(IPropertySymbol property)
+    private static string? GetValueProblem(ExcelColumnSource source)
     {
-        if (ExcelTypeMetadata.IsUri(property.Type) &&
-            ExcelTypeMetadata.GetBooleanArgument(ExcelTypeMetadata.GetColumnArgument(property, "IsLink")) != false)
+        if (ExcelTypeMetadata.IsUri(source.Type) &&
+            ExcelTypeMetadata.GetBooleanArgument(ExcelTypeMetadata.GetColumnArgument(source, "IsLink")) != false)
         {
             return "links cannot have a formula; use IsLink = false or a string";
         }
 
-        return ExcelBooleanModel.Create(property) is { } boolean &&
+        return ExcelBooleanModel.Create(source) is { } boolean &&
                (boolean.Style != ExcelBooleanStyle.TrueFalse || boolean.TrueText != null || boolean.FalseText != null)
             ? "it cannot be combined with BooleanStyle, TrueText or FalseText"
             : null;

@@ -4,6 +4,8 @@
   href: Attributes.md
 - name: Column choices
   href: ColumnChoices.md
+- name: Nested properties
+  href: NestedProperties.md
 - name: Formulas
   href: Formulas.md
 - name: Column ordering
