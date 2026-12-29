@@ -6,28 +6,28 @@ ExcelGen reports configuration problems during source generation.
 
 ID | Severity | Meaning
 ---|----------|--------
-EXCELGEN001 | Warning | An `[ExcelClass]` type has no public, readable instance properties annotated with `[ExcelColumn]`
-EXCELGEN002 | Error | A color setting, such as `HeaderBackgroundColor` or `TextColor`, is not a valid `#RRGGBB` value
-EXCELGEN003 | Warning | An annotated property type is not supported
-EXCELGEN004 | Error | Two annotated properties resolve to the same column name, ignoring case
-EXCELGEN005 | Error | Two annotated properties use the same explicit order
-EXCELGEN006 | Error | An explicitly assigned column order is not between 1 and 16,384, the number of columns in Excel
-EXCELGEN007 | Error | A non-empty format is applied to a supported nullable type that cannot use Excel number formatting
-EXCELGEN008 | Warning | Explicit ordering leaves gaps that implicit columns cannot fill
-EXCELGEN009 | Error | An explicitly assigned column width is zero or negative
-EXCELGEN010 | Error | An explicitly assigned worksheet font size is not above 0 and at most 409, the largest that Excel supports
-EXCELGEN011 | Error | An explicitly assigned column name is empty or whitespace
-EXCELGEN012 | Warning | An explicitly assigned number format, such as `Format` or `DateFormat`, is empty or whitespace
-EXCELGEN013 | Error | `[ExcelColumn]` is applied to a static property, indexer, non-public property, or property without a public getter
-EXCELGEN014 | Error | `[ExcelClass]` is applied to a static, generic, nested, or non-public type
-EXCELGEN015 | Error | Multiple annotated types have the same simple name, ignoring case, and would produce colliding generated names
-EXCELGEN016 | Error | An alignment or `BooleanStyle` property has an unsupported enum value
-EXCELGEN017 | Error | A number format has an unclosed quote or bracket, or ends with `\`, `_` or `*`, so Excel cannot open the file
-EXCELGEN018 | Error | `BooleanStyle`, `TrueText` or `FalseText` is used on a property that is not a `bool`, only one of the texts is set, or the texts are combined with another `BooleanStyle`
-EXCELGEN019 | Error | `[ExcelStyleWhen]` names a property that does not exist or is not a public `bool`, sets no style, or is used on a property without `[ExcelColumn]`
-EXCELGEN020 | Error | `Total` does not work for the type of the property, such as the sum of a text
-EXCELGEN021 | Error | `IsLink` is set on a property that is not a `Uri`
-EXCELGEN022 | Warning | `DateFormat` contains hours or seconds, which show as `00:00` because it is only used for dates without a time. Use `DateTimeFormat` for dates with a time
+<a id="excelgen001"></a>EXCELGEN001 | Warning | An `[ExcelClass]` type has no public, readable instance properties annotated with `[ExcelColumn]`
+<a id="excelgen002"></a>EXCELGEN002 | Error | A color setting, such as `HeaderBackgroundColor` or `TextColor`, is not a valid `#RRGGBB` value
+<a id="excelgen003"></a>EXCELGEN003 | Warning | An annotated property type is not supported
+<a id="excelgen004"></a>EXCELGEN004 | Error | Two annotated properties resolve to the same column name, ignoring case
+<a id="excelgen005"></a>EXCELGEN005 | Error | Two annotated properties use the same explicit order
+<a id="excelgen006"></a>EXCELGEN006 | Error | An explicitly assigned column order is not between 1 and 16,384, the number of columns in Excel
+<a id="excelgen007"></a>EXCELGEN007 | Error | A non-empty format is applied to a supported nullable type that cannot use Excel number formatting
+<a id="excelgen008"></a>EXCELGEN008 | Warning | Explicit ordering leaves gaps that implicit columns cannot fill
+<a id="excelgen009"></a>EXCELGEN009 | Error | An explicitly assigned column width is zero or negative
+<a id="excelgen010"></a>EXCELGEN010 | Error | An explicitly assigned worksheet font size is not above 0 and at most 409, the largest that Excel supports
+<a id="excelgen011"></a>EXCELGEN011 | Error | An explicitly assigned column name is empty or whitespace
+<a id="excelgen012"></a>EXCELGEN012 | Warning | An explicitly assigned number format, such as `Format` or `DateFormat`, is empty or whitespace
+<a id="excelgen013"></a>EXCELGEN013 | Error | `[ExcelColumn]` is applied to a static property, indexer, non-public property, or property without a public getter
+<a id="excelgen014"></a>EXCELGEN014 | Error | `[ExcelClass]` is applied to a static, generic, nested, or non-public type
+<a id="excelgen015"></a>EXCELGEN015 | Error | Multiple annotated types have the same simple name, ignoring case, and would produce colliding generated names
+<a id="excelgen016"></a>EXCELGEN016 | Error | An alignment or `BooleanStyle` property has an unsupported enum value
+<a id="excelgen017"></a>EXCELGEN017 | Error | A number format has an unclosed quote or bracket, or ends with `\`, `_` or `*`, so Excel cannot open the file
+<a id="excelgen018"></a>EXCELGEN018 | Error | `BooleanStyle`, `TrueText` or `FalseText` is used on a property that is not a `bool`, only one of the texts is set, or the texts are combined with another `BooleanStyle`
+<a id="excelgen019"></a>EXCELGEN019 | Error | `[ExcelStyleWhen]` names a property that does not exist or is not a public `bool`, sets no style, or is used on a property without `[ExcelColumn]`
+<a id="excelgen020"></a>EXCELGEN020 | Error | `Total` does not work for the type of the property, such as the sum of a text
+<a id="excelgen021"></a>EXCELGEN021 | Error | `IsLink` is set on a property that is not a `Uri`
+<a id="excelgen022"></a>EXCELGEN022 | Warning | `DateFormat` contains hours or seconds, which show as `00:00` because it is only used for dates without a time. Use `DateTimeFormat` for dates with a time
 
 Nullable numeric, date and time types support number formats. Unsupported nullable property types receive `EXCELGEN003` instead of an additional `EXCELGEN007`.
 
