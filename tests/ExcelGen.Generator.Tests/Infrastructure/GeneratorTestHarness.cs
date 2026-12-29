@@ -8,7 +8,7 @@ namespace ExcelGen.Generator.Tests;
 
 internal static class GeneratorTestHarness
 {
-    private static readonly ImmutableArray<MetadataReference> References = CreateReferences();
+    public static readonly ImmutableArray<MetadataReference> References = CreateReferences();
 
     public static GeneratorTestContext Run(
         string source,

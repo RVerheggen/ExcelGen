@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="src/ExcelGen.Generator/ExcelGen.Generator.csproj" />
+  <Project Path="src/ExcelGen.CodeFixes/ExcelGen.CodeFixes.csproj" />
   <Folder Name="/docs/">
     <File Path="docs/Attributes.md" />
     <File Path="docs/Benchmarks.md" />

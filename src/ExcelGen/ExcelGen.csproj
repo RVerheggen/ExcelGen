@@ -11,7 +11,7 @@
         <MeziantouPolyfill_IncludedPolyfills>T:System.Runtime.CompilerServices.IsExternalInit</MeziantouPolyfill_IncludedPolyfills>
     </PropertyGroup>
 
-    <!-- The ExcelGen package: this project in lib, the generator in analyzers. -->
+    <!-- The ExcelGen package: this project in lib, the generator and quick fixes in analyzers. -->
     <PropertyGroup>
         <IsPackable>true</IsPackable>
         <PackageId>ExcelGen</PackageId>
@@ -35,6 +35,10 @@
     <ItemGroup>
         <!-- PrivateAssets prevents dependencies on packages that do not exist. -->
         <ProjectReference Include="..\ExcelGen.Generator\ExcelGen.Generator.csproj"
+                          PrivateAssets="all"
+                          ReferenceOutputAssembly="false"
+                          OutputItemType="GeneratorOutput" />
+        <ProjectReference Include="..\ExcelGen.CodeFixes\ExcelGen.CodeFixes.csproj"
                           PrivateAssets="all"
                           ReferenceOutputAssembly="false"
                           OutputItemType="GeneratorOutput" />
