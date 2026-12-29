@@ -62,11 +62,11 @@ Exporting 50,000 rows with 10 columns:
 | ClosedXML | 648 ms | 494 MB |
 | NPOI | 1,159 ms | 687 MB |
 
-Most of these libraries can do more than create files from lists of objects, which is all ExcelGen does. See the [benchmark page](https://github.com/RVerheggen/ExcelGen/blob/master/docs/Benchmarks.md) for versions, file sizes and other details.
+Most of these libraries can do more than create files from lists of objects, which is all ExcelGen does. See the [benchmark page](https://rverheggen.github.io/ExcelGen/Benchmarks.html) for versions, file sizes and other details.
 
 ## Requirements
 
 - .NET 8 SDK or later, or Visual Studio 2022 version 17.3 or later
 - Projects targeting .NET 8 or later, or anything else that supports .NET Standard 2.0
 
-See the [documentation](https://github.com/RVerheggen/ExcelGen#documentation) for all options and diagnostics.
+See the [documentation](https://rverheggen.github.io/ExcelGen/) for all options and diagnostics.
