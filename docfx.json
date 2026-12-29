@@ -1,0 +1,64 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dotnet/docfx/main/schemas/docfx.schema.json",
+  "metadata": [
+    {
+      "src": [
+        {
+          "src": "src/ExcelGen",
+          "files": [
+            "ExcelGen.csproj"
+          ]
+        }
+      ],
+      "dest": "docs/api",
+      "filter": "docs/apiFilter.yml",
+      "properties": {
+        "TargetFramework": "net8.0"
+      }
+    }
+  ],
+  "build": {
+    "content": [
+      {
+        "src": "docs",
+        "files": [
+          "*.md",
+          "toc.yml",
+          "api/*.yml"
+        ],
+        "exclude": [
+          "Releasing.md"
+        ]
+      }
+    ],
+    "resource": [
+      {
+        "files": [
+          "assets/icon.svg"
+        ]
+      }
+    ],
+    "overwrite": [
+      "docs/overwrite/*.md"
+    ],
+    "output": "docs/_site",
+    "template": [
+      "default",
+      "modern",
+      "docs/template"
+    ],
+    "globalMetadata": {
+      "_appName": "ExcelGen",
+      "_appTitle": "ExcelGen",
+      "_appLogoPath": "assets/icon.svg",
+      "_appFaviconPath": "assets/icon.svg",
+      "_appFooter": "ExcelGen is released under the <a href=\"https://github.com/RVerheggen/ExcelGen/blob/master/LICENSE\">MIT license</a>.",
+      "_enableSearch": true,
+      "_lang": "en",
+      "_gitContribute": {
+        "repo": "https://github.com/RVerheggen/ExcelGen",
+        "branch": "master"
+      }
+    }
+  }
+}

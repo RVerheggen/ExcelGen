@@ -1,0 +1,4 @@
+# Public only because generated code calls it.
+apiRules:
+  - exclude:
+      uidRegex: ^ExcelGen\.Runtime

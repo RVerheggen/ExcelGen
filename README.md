@@ -1,12 +1,12 @@
 # ExcelGen
 
-<img src="assets/icon.svg" alt="" width="96" align="right">
+<img src="https://raw.githubusercontent.com/RVerheggen/ExcelGen/master/assets/icon.svg" alt="" width="96" align="right">
 
 Turn annotated classes into fast, strongly typed Excel exports. ExcelGen is a C# source generator, so the export code is written while you compile and nothing is looked up at runtime.
 
 [![NuGet](https://img.shields.io/nuget/v/ExcelGen?logo=nuget)](https://www.nuget.org/packages/ExcelGen)
 [![CI](https://github.com/RVerheggen/ExcelGen/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/RVerheggen/ExcelGen/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/RVerheggen/ExcelGen/blob/master/LICENSE)
 
 ```csharp
 using ExcelGen;
@@ -175,4 +175,4 @@ Several projects in a solution can use ExcelGen and reference each other. Each m
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/RVerheggen/ExcelGen/blob/master/LICENSE)
