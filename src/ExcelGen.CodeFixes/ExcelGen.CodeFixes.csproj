@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <!-- Quick fixes for editors. Separate from the generator, because the compiler itself does not have Workspaces. -->
+    <PropertyGroup>
+        <TargetFramework>netstandard2.0</TargetFramework>
+        <IncludeBuildOutput>false</IncludeBuildOutput>
+        <Nullable>enable</Nullable>
+        <LangVersion>latest</LangVersion>
+        <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+        <IsRoslynAnalyzer>true</IsRoslynAnalyzer>
+        <!-- Only what the code uses. Without this, the file is several times as large. -->
+        <MeziantouPolyfill_IncludedPolyfills>T:System.Runtime.CompilerServices.IsExternalInit|T:System.Diagnostics.CodeAnalysis.NotNullWhenAttribute</MeziantouPolyfill_IncludedPolyfills>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- Keep equal to the version that the generator uses. -->
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.3.1" PrivateAssets="all" />
+        <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" PrivateAssets="all" />
+    </ItemGroup>
+
+    <!-- The rules of the generator. Shared as source, because editors may load both files separately. -->
+    <ItemGroup>
+        <Compile Include="..\ExcelGen.Generator\EquatableArray.cs" LinkBase="Shared" />
+        <Compile Include="..\ExcelGen.Generator\ExcelColumnInfo.cs" LinkBase="Shared" />
+        <Compile Include="..\ExcelGen.Generator\ExcelDateType.cs" LinkBase="Shared" />
+        <Compile Include="..\ExcelGen.Generator\ExcelFormula*.cs" Exclude="..\ExcelGen.Generator\ExcelFormulaValidator.cs" LinkBase="Shared" />
+        <Compile Include="..\ExcelGen.Generator\ExcelFunctions.cs" LinkBase="Shared" />
+        <Compile Include="..\ExcelGen.Generator\ExcelTotal.cs" LinkBase="Shared" />
+        <Compile Include="..\ExcelGen.Generator\ExcelTypeMetadata.cs" LinkBase="Shared" />
+        <Compile Include="..\ExcelGen.Generator\GeneratorNames.cs" LinkBase="Shared" />
+        <Compile Include="..\ExcelGen.Generator\ExcelColumnOrdering.cs" LinkBase="Shared" />
+    </ItemGroup>
+</Project>

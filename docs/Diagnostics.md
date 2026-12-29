@@ -32,6 +32,24 @@ ID | Severity | Meaning
 
 Nullable numeric, date and time types support number formats. Unsupported nullable property types receive `EXCELGEN003` instead of an additional `EXCELGEN007`.
 
+## Quick fixes
+
+From version 1.3, editors can solve many of these problems for you. Click the underlined name, press `Ctrl+.` in Visual Studio or Visual Studio Code, and choose the fix:
+
+Problem | Fix
+--------|----
+A class without columns (`EXCELGEN001`) | Adds `[ExcelColumn]` to all public properties of a supported type, so you only have to type `[ExcelClass]`
+A wrong color (`EXCELGEN002`) | Changes `DDEBF7`, `#FFF` or `Red` to `#DDEBF7`, `#FFFFFF` or `#FF0000`
+Duplicate, impossible or missing orders (`EXCELGEN005`, `006`, `008`) | Renumbers the columns and keeps their sequence
+A property or class that is not public (`EXCELGEN013`, `014`) | Makes it public, if everything it uses is public too
+A time in `DateFormat` (`EXCELGEN022`) | Uses `DateTimeFormat` instead, if that is not set yet
+A mistake in a formula (`EXCELGEN023`) | Corrects a misspelled property name, and `;` between arguments
+A setting that cannot work (`EXCELGEN007`, `009` to `012`, `020`, `021`) | Removes the setting
+
+There is no fix when the right solution is not clear, such as for two columns with the same name. Visual Studio needs version 17.7 or later for these fixes. They only change your code when you choose one, and are not part of your application.
+
+## When code is not generated
+
 When a type has an Error diagnostic, ExcelGen does not emit its mapper or dispatcher case. Types with Warning diagnostics continue generating. If every discovered type is invalid, no dispatcher is emitted.
 
 ## Turning off a warning

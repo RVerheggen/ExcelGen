@@ -31,7 +31,7 @@ people.ToExcel().SaveAs("people.xlsx");
 - **Little code:** describe the columns with attributes and export any list in one line.
 - **Fast, with low memory use:** rows are written straight to the file. See the [benchmarks](#benchmarks).
 - **No reflection:** works with trimming and Native AOT.
-- **Early feedback:** mistakes such as duplicate columns or invalid colors are [compiler errors and warnings](docs/Diagnostics.md).
+- **Early feedback:** mistakes such as duplicate columns or invalid colors are [compiler errors and warnings](docs/Diagnostics.md), and your editor can [fix many of them](docs/Diagnostics.md#quick-fixes) (from version 1.3).
 - **No other packages:** Excel does not need to be installed either.
 
 ## Installation
