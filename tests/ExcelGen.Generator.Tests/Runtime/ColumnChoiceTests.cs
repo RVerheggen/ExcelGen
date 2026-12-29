@@ -220,12 +220,12 @@ public sealed class ColumnChoiceTests
     public void A_workbook_can_be_saved_several_times_and_at_the_same_time()
     {
         var workbook = Compile("Create<Full>().ToExcel(columns => { columns.Salary.Remove(); columns.Name.Header = \"Naam\"; })")();
-        var expected = workbook.ToByteArray();
+        var expected = TestExport.ReadParts(workbook.ToByteArray());
 
         var files = new byte[50][];
         Parallel.For(0, files.Length, index => files[index] = workbook.ToByteArray());
 
-        Assert.All(files, file => Assert.Equal(expected, file));
+        Assert.All(files, file => Assert.Equal(expected, TestExport.ReadParts(file)));
     }
 
     [Fact]

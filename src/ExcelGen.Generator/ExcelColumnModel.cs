@@ -2,7 +2,7 @@ namespace ExcelGen.Generator;
 
 /// <summary>
 /// Everything needed to generate one column. Options are null when they are not configured. IsLink and
-/// Boolean are null for columns that do not hold an address or bool.
+/// Boolean are null for columns that do not hold an address or bool. PropertyName also names columns with a path.
 /// </summary>
 internal sealed record ExcelColumnModel(
     int ExcelIndex,
@@ -27,4 +27,5 @@ internal sealed record ExcelColumnModel(
     ExcelBooleanModel? Boolean,
     ExcelDateType DateType,
     ExcelTotal Total,
-    ExcelFormulaModel? Formula);
+    ExcelFormulaModel? Formula,
+    ExcelPathModel? Path);

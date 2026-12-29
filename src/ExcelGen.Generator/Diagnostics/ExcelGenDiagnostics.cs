@@ -218,4 +218,13 @@ internal static class ExcelGenDiagnostics
             DiagnosticSeverity.Error,
             isEnabledByDefault: true,
             helpLinkUri: HelpPage + "excelgen023");
+
+    public static readonly DiagnosticDescriptor InvalidPath =
+        new("EXCELGEN024",
+            "Invalid path",
+            "Column '{0}' on type '{1}' cannot be used: {2}",
+            Category,
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true,
+            helpLinkUri: HelpPage + "excelgen024");
 }

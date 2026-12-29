@@ -1,9 +1,7 @@
-﻿using Microsoft.CodeAnalysis;
-
-namespace ExcelGen.Generator;
+﻿namespace ExcelGen.Generator;
 
 internal sealed record ExcelColumnInfo(
-    IPropertySymbol Property,
+    ExcelColumnSource Source,
     int? ExplicitOrder,
     int DeclarationIndex,
     int ExcelIndex

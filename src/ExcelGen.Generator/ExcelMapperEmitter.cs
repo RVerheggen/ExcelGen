@@ -233,6 +233,7 @@ internal static class ExcelMapperEmitter
         var statements = new List<string>();
         if (model.RowStyles.Count > 0)
             statements.Add($"int rowStyle = {GetStyleNumber(model.RowStyles, step: 1)};");
+        AddSharedObjectStatements(model, statements, hasChoices);
 
         statements.AddRange(CreateColumnStatements(model, hasChoices, (column, index, cells) =>
         {
@@ -248,13 +249,13 @@ internal static class ExcelMapperEmitter
             }
 
             // Unsupported types could otherwise convert implicitly to an unintended overload, such as char to long.
-            var property = $"item.{GeneratorHelpers.EscapeKeyword(column.PropertyName)}";
+            var property = GetValueExpression(model, column);
             var value = column switch
             {
                 { Enum: not null } => $"GetEnumName({property})",
                 { IsSupportedType: false } => $"(object{nullable}){property}",
                 // Excel keeps 15 digits, but a decimal does not lose any while writing.
-                { IsUnsignedLong: true } => $"(decimal{(column.IsNullable ? "?" : string.Empty)}){property}",
+                { IsUnsignedLong: true } => $"(decimal{(CanBeNull(column) ? "?" : string.Empty)}){property}",
                 { IsLink: false } => $"{property}?.OriginalString",
                 { Boolean: { TrueText: { } trueText, FalseText: { } falseText } } =>
                     ConvertBoolean(column, property, GetCellText(trueText, nullable), GetCellText(falseText, nullable), "null"),
@@ -277,6 +278,40 @@ internal static class ExcelMapperEmitter
 
         return statements;
     }
+
+    /// <summary>Reads an object once when several columns use it, unless all of these are removed.</summary>
+    private static void AddSharedObjectStatements(ExcelModel model, ICollection<string> statements, bool hasChoices)
+    {
+        foreach (var group in model.Columns
+                     .Select(static (column, position) => (column, position))
+                     .Where(static pair => pair.column.Path != null)
+                     .GroupBy(static pair => pair.column.Path!.Property, StringComparer.Ordinal)
+                     .Where(static group => group.Skip(1).Any()))
+        {
+            var value = $"item.{GeneratorHelpers.EscapeKeyword(group.Key)}";
+            if (hasChoices)
+            {
+                var isUsed = string.Join(" || ", group.Select(static pair => $"columns[{pair.position}] != 0"));
+                value = $"{isUsed} ? {value} : default({group.First().column.Path!.TypeName})";
+            }
+
+            statements.Add($"var {GetSharedObjectName(group.First().column)} = {value};");
+        }
+    }
+
+    private static string GetSharedObjectName(ExcelColumnModel firstColumn) => $"object{firstColumn.ExcelIndex}";
+
+    private static string GetValueExpression(ExcelModel model, ExcelColumnModel column)
+    {
+        if (column.Path is not { } path)
+            return $"item.{GeneratorHelpers.EscapeKeyword(column.PropertyName)}";
+
+        var users = model.Columns.Where(other => string.Equals(other.Path?.Property, path.Property, StringComparison.Ordinal)).ToArray();
+        return (users.Length > 1 ? GetSharedObjectName(users[0]) : $"item.{GeneratorHelpers.EscapeKeyword(path.Property)}") + path.Access;
+    }
+
+    /// <summary>Whether the value can be null, or an object on the way to it.</summary>
+    private static bool CanBeNull(ExcelColumnModel column) => column.IsNullable || column.Path is { CanStop: true };
 
     private static string GetStyleNumber(IReadOnlyList<ExcelConditionalStyle> styles, int step) =>
         string.Concat(styles.Select((style, index) =>
@@ -306,7 +341,7 @@ internal static class ExcelMapperEmitter
         string trueValue,
         string falseValue,
         string nullValue) =>
-        column.IsNullable
+        CanBeNull(column)
             ? $"{property} is bool value{column.ExcelIndex} ? (value{column.ExcelIndex} ? {trueValue} : {falseValue}) : {nullValue}"
             : $"{property} ? {trueValue} : {falseValue}";
 

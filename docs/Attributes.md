@@ -93,6 +93,7 @@ public string Name { get; set; }
 Property | Status | Description
 ---------|--------|------------
 Name | Supported | Non-empty header text; defaults to the property name when omitted
+Path | Supported | Value to show of the object in the property, such as `Address.City` (from version 1.4); see [Nested properties](NestedProperties.md)
 Format | Supported | Excel number/date format, instead of the [default formats](#default-formats); empty explicit values produce a warning
 Width | Supported | Positive fixed width applied after automatic sizing
 Order | Supported | Positive, one-based explicit column position; omit it for implicit ordering
@@ -124,7 +125,7 @@ Type | In Excel
 Enums | The name of the value, or [your own text](#enum-texts)
 `Uri` | [Clickable link](#links)
 
-The nullable versions are supported too, and `null` gives an empty cell. So does a `char` that was never set. Other types produce `EXCELGEN003` and are written as text where Excel has no matching type.
+The nullable versions are supported too, and `null` gives an empty cell. So does a `char` that was never set. Other types produce `EXCELGEN003` and are written as text where Excel has no matching type. To show a value of another object, such as the name of a customer, use a [path](NestedProperties.md).
 
 Excel cannot store time zones. To compare `DateTimeOffset` values with different offsets, convert them to the same one before exporting, for example with `ToUniversalTime`.
 

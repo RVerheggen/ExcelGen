@@ -45,33 +45,47 @@ internal static class ExcelGenValidator
         var annotatedProperties = ExcelTypeMetadata.GetAnnotatedProperties(type);
         isValid &= ValidateColumnProperties(type, annotatedProperties, diagnostics);
 
-        var properties = annotatedProperties.Where(ExcelTypeMetadata.IsMappableProperty).ToArray();
-        if (properties.Length == 0)
+        var sources = annotatedProperties
+            .Where(ExcelTypeMetadata.IsMappableProperty)
+            .SelectMany(ExcelColumnSource.CreateAll)
+            .ToArray();
+        if (sources.Length == 0)
         {
             Report(diagnostics, ExcelGenDiagnostics.NoMappableProperties, type, type.ToDisplayString());
             return isValid;
         }
 
-        ValidatePropertyTypes(type, properties, diagnostics);
-        foreach (var property in properties)
+        var hasValidPaths = ValidatePaths(type, sources, diagnostics);
+        var columns = sources.Where(static column => column.Problem == null).ToArray();
+        isValid &= ValidateColumns(type, columns, diagnostics, out var hasValidOrders);
+
+        // Formulas need columns with a clear name and place.
+        if (hasValidPaths && hasValidOrders && columns.Any(static column => ExcelFormula.GetText(column) != null))
+            isValid &= ValidateFormulas(type, diagnostics);
+        return isValid && hasValidPaths;
+    }
+
+    private static bool ValidateColumns(INamedTypeSymbol type, ExcelColumnSource[] columns, ICollection<DiagnosticInfo> diagnostics, out bool hasValidOrders)
+    {
+        var isValid = true;
+        ValidatePropertyTypes(type, columns, diagnostics);
+        foreach (var column in columns)
         {
-            isValid &= ValidateColor(type, property, ExcelTypeMetadata.GetColumnArgument(property, "TextColor"), diagnostics);
-            isValid &= ValidateColor(type, property, ExcelTypeMetadata.GetColumnArgument(property, "BackgroundColor"), diagnostics);
+            isValid &= ValidateColor(type, column.Property, ExcelTypeMetadata.GetColumnArgument(column, "TextColor"), diagnostics);
+            isValid &= ValidateColor(type, column.Property, ExcelTypeMetadata.GetColumnArgument(column, "BackgroundColor"), diagnostics);
         }
 
-        isValid &= ValidateNullableFormatting(type, properties, diagnostics);
-        isValid &= ValidateColumnNames(type, properties, diagnostics);
-        var hasValidOrders = ValidateColumnOrders(type, properties, diagnostics);
+        isValid &= ValidateNullableFormatting(type, columns, diagnostics);
+        isValid &= ValidateColumnNames(type, columns, diagnostics);
+        hasValidOrders = ValidateColumnOrders(type, columns, diagnostics);
         isValid &= hasValidOrders;
-        isValid &= ValidateColumnWidths(type, properties, diagnostics);
-        isValid &= ValidateColumnFormatting(type, properties, diagnostics);
-        isValid &= ValidateNumberFormats(type, properties, diagnostics);
-        isValid &= ValidateBooleanSettings(type, properties, diagnostics);
-        isValid &= ValidateLinkSettings(type, properties, diagnostics);
-        isValid &= ValidateTotals(type, properties, diagnostics);
-        if (hasValidOrders && properties.Any(static property => ExcelFormula.GetText(property) != null))
-            isValid &= ValidateFormulas(type, diagnostics);
-        ValidateOrderGaps(type, properties, diagnostics);
+        isValid &= ValidateColumnWidths(type, columns, diagnostics);
+        isValid &= ValidateColumnFormatting(type, columns, diagnostics);
+        isValid &= ValidateNumberFormats(type, columns, diagnostics);
+        isValid &= ValidateBooleanSettings(type, columns, diagnostics);
+        isValid &= ValidateLinkSettings(type, columns, diagnostics);
+        isValid &= ValidateTotals(type, columns, diagnostics);
+        ValidateOrderGaps(type, columns, diagnostics);
         return isValid;
     }
 
@@ -209,47 +223,76 @@ internal static class ExcelGenValidator
         return false;
     }
 
+    private static bool ValidatePaths(INamedTypeSymbol type, IReadOnlyCollection<ExcelColumnSource> columns, ICollection<DiagnosticInfo> diagnostics)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var isValid = true;
+        foreach (var column in columns)
+        {
+            var problem = column.Problem;
+            if (problem == null && !names.Add(column.Name))
+            {
+                problem = column.Path == null && columns.Any(other => other.Path == null && other != column && SymbolEqualityComparer.Default.Equals(other.Property, column.Property))
+                    ? "several columns of one property each need their own Path"
+                    : $"there is already a column called '{column.Name}'";
+            }
+
+            if (problem == null)
+                continue;
+
+            diagnostics.Add(DiagnosticInfo.Create(
+                ExcelGenDiagnostics.InvalidPath,
+                GetLocation(type, column.Property),
+                column.DisplayName,
+                type.Name,
+                problem));
+            isValid = false;
+        }
+
+        return isValid;
+    }
+
     private static void ValidatePropertyTypes(
         INamedTypeSymbol type,
-        IEnumerable<IPropertySymbol> properties,
+        IEnumerable<ExcelColumnSource> columns,
         ICollection<DiagnosticInfo> diagnostics)
     {
-        foreach (var property in properties.Where(static property => !ExcelTypeMetadata.IsSupportedType(property.Type)))
+        foreach (var column in columns.Where(static column => !ExcelTypeMetadata.IsSupportedType(column.Type)))
         {
             diagnostics.Add(DiagnosticInfo.Create(
                 ExcelGenDiagnostics.UnsupportedPropertyType,
-                GetLocation(type, property),
-                property.Name,
+                GetLocation(type, column.Property),
+                column.DisplayName,
                 type.Name,
-                property.Type.ToDisplayString()));
+                column.Type.ToDisplayString()));
         }
     }
 
     private static bool ValidateNullableFormatting(
         INamedTypeSymbol type,
-        IEnumerable<IPropertySymbol> properties,
+        IEnumerable<ExcelColumnSource> columns,
         ICollection<DiagnosticInfo> diagnostics)
     {
         var isValid = true;
-        foreach (var property in properties)
+        foreach (var column in columns)
         {
-            var format = ExcelTypeMetadata.GetColumnFormat(property);
+            var format = ExcelTypeMetadata.GetColumnFormat(column);
             if (string.IsNullOrWhiteSpace(format) ||
-                !ExcelTypeMetadata.IsSupportedType(property.Type) ||
-                !ExcelTypeMetadata.TryGetNullableUnderlyingType(property.Type, out var underlyingType) ||
+                !ExcelTypeMetadata.IsSupportedType(column.Type) ||
+                !ExcelTypeMetadata.TryGetNullableUnderlyingType(column.Type, out var underlyingType) ||
                 ExcelTypeMetadata.IsSupportedFormatType(underlyingType!) ||
-                ExcelBooleanModel.Create(property) is { Style: ExcelBooleanStyle.Number })
+                ExcelBooleanModel.Create(column) is { Style: ExcelBooleanStyle.Number })
             {
                 continue;
             }
 
             diagnostics.Add(DiagnosticInfo.Create(
                 ExcelGenDiagnostics.UnsupportedNullableFormat,
-                GetLocation(type, property),
-                property.Name,
+                GetLocation(type, column.Property),
+                column.DisplayName,
                 type.Name,
                 format,
-                property.Type.ToDisplayString()));
+                column.Type.ToDisplayString()));
             isValid = false;
         }
 
@@ -258,13 +301,13 @@ internal static class ExcelGenValidator
 
     private static bool ValidateColumnNames(
         INamedTypeSymbol type,
-        IEnumerable<IPropertySymbol> properties,
+        IEnumerable<ExcelColumnSource> sources,
         ICollection<DiagnosticInfo> diagnostics)
     {
-        var columns = properties.Select(property => new
+        var columns = sources.Select(column => new
         {
-            Property = property,
-            Name = ExcelTypeMetadata.GetColumnName(property)
+            Source = column,
+            Name = ExcelTypeMetadata.GetColumnName(column)
         }).ToArray();
         var isValid = true;
 
@@ -272,8 +315,8 @@ internal static class ExcelGenValidator
         {
             diagnostics.Add(DiagnosticInfo.Create(
                 ExcelGenDiagnostics.EmptyColumnName,
-                GetLocation(type, column.Property),
-                column.Property.Name,
+                GetLocation(type, column.Source.Property),
+                column.Source.DisplayName,
                 type.Name));
             isValid = false;
         }
@@ -292,11 +335,11 @@ internal static class ExcelGenValidator
 
     private static bool ValidateColumnOrders(
         INamedTypeSymbol type,
-        IReadOnlyList<IPropertySymbol> properties,
+        IReadOnlyList<ExcelColumnSource> sources,
         ICollection<DiagnosticInfo> diagnostics)
     {
-        var columns = properties
-            .Select(property => new { Property = property, Order = ExcelTypeMetadata.GetColumnOrder(property) })
+        var columns = sources
+            .Select(column => new { Source = column, Order = ExcelTypeMetadata.GetColumnOrder(column) })
             .ToArray();
         var isValid = true;
 
@@ -313,8 +356,8 @@ internal static class ExcelGenValidator
         {
             diagnostics.Add(DiagnosticInfo.Create(
                 ExcelGenDiagnostics.ColumnOrderOutOfRange,
-                GetLocation(type, column.Property),
-                column.Property.Name,
+                GetLocation(type, column.Source.Property),
+                column.Source.DisplayName,
                 type.Name,
                 column.Order));
             isValid = false;
@@ -325,13 +368,13 @@ internal static class ExcelGenValidator
 
     private static bool ValidateColumnWidths(
         INamedTypeSymbol type,
-        IEnumerable<IPropertySymbol> properties,
+        IEnumerable<ExcelColumnSource> columns,
         ICollection<DiagnosticInfo> diagnostics)
     {
         var isValid = true;
-        foreach (var property in properties)
+        foreach (var column in columns)
         {
-            var value = ExcelTypeMetadata.GetColumnArgument(property, "Width");
+            var value = ExcelTypeMetadata.GetColumnArgument(column, "Width");
             if (value == null ||
                 !double.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out var width) ||
                 width > 0)
@@ -339,8 +382,8 @@ internal static class ExcelGenValidator
 
             diagnostics.Add(DiagnosticInfo.Create(
                 ExcelGenDiagnostics.InvalidColumnWidth,
-                GetLocation(type, property),
-                property.Name,
+                GetLocation(type, column.Property),
+                column.DisplayName,
                 type.Name,
                 value));
             isValid = false;
@@ -351,33 +394,33 @@ internal static class ExcelGenValidator
 
     private static bool ValidateColumnFormatting(
         INamedTypeSymbol type,
-        IEnumerable<IPropertySymbol> properties,
+        IEnumerable<ExcelColumnSource> columns,
         ICollection<DiagnosticInfo> diagnostics)
     {
         var isValid = true;
-        foreach (var property in properties)
+        foreach (var column in columns)
         {
             isValid &= ValidateFormattingValue(
                 type,
-                property,
+                column,
                 "HorizontalAlignment",
-                ExcelTypeMetadata.GetColumnEnumArgument(property, "HorizontalAlignment"),
+                ExcelTypeMetadata.GetColumnEnumArgument(column, "HorizontalAlignment"),
                 0,
                 7,
                 diagnostics);
             isValid &= ValidateFormattingValue(
                 type,
-                property,
+                column,
                 "VerticalAlignment",
-                ExcelTypeMetadata.GetColumnEnumArgument(property, "VerticalAlignment"),
+                ExcelTypeMetadata.GetColumnEnumArgument(column, "VerticalAlignment"),
                 0,
                 4,
                 diagnostics);
             isValid &= ValidateFormattingValue(
                 type,
-                property,
+                column,
                 "BooleanStyle",
-                ExcelTypeMetadata.GetColumnEnumArgument(property, "BooleanStyle"),
+                ExcelTypeMetadata.GetColumnEnumArgument(column, "BooleanStyle"),
                 0,
                 2,
                 diagnostics);
@@ -388,7 +431,7 @@ internal static class ExcelGenValidator
 
     private static bool ValidateFormattingValue(
         INamedTypeSymbol type,
-        IPropertySymbol property,
+        ExcelColumnSource column,
         string propertyName,
         int? value,
         int minimum,
@@ -398,36 +441,36 @@ internal static class ExcelGenValidator
         if (value == null || value >= minimum && value <= maximum)
             return true;
 
-        ReportInvalidFormattingValue(diagnostics, type, property, propertyName, value.Value);
+        ReportInvalidFormattingValue(diagnostics, type, column, propertyName, value.Value);
         return false;
     }
 
     private static void ReportInvalidFormattingValue(
         ICollection<DiagnosticInfo> diagnostics,
         INamedTypeSymbol type,
-        ISymbol target,
+        ExcelColumnSource column,
         string propertyName,
         int value) =>
         diagnostics.Add(DiagnosticInfo.Create(
             ExcelGenDiagnostics.InvalidFormattingValue,
-            GetLocation(type, target),
+            GetLocation(type, column.Property),
             propertyName,
-            target is IPropertySymbol property ? $"{type.ToDisplayString()}.{property.Name}" : type.ToDisplayString(),
+            $"{type.ToDisplayString()}.{column.DisplayName}",
             value));
 
     private static bool ValidateNumberFormats(
         INamedTypeSymbol type,
-        IEnumerable<IPropertySymbol> properties,
+        IEnumerable<ExcelColumnSource> columns,
         ICollection<DiagnosticInfo> diagnostics)
     {
         var isValid = true;
-        foreach (var property in properties)
+        foreach (var column in columns)
         {
             isValid &= ValidateNumberFormat(
-                GetLocation(type, property),
-                property.Name,
+                GetLocation(type, column.Property),
+                column.DisplayName,
                 type.Name,
-                ExcelTypeMetadata.GetColumnFormat(property),
+                ExcelTypeMetadata.GetColumnFormat(column),
                 diagnostics);
         }
 
@@ -531,19 +574,19 @@ internal static class ExcelGenValidator
 
     private static bool ValidateBooleanSettings(
         INamedTypeSymbol type,
-        IEnumerable<IPropertySymbol> properties,
+        IEnumerable<ExcelColumnSource> columns,
         ICollection<DiagnosticInfo> diagnostics)
     {
         var isValid = true;
-        foreach (var property in properties)
+        foreach (var column in columns)
         {
-            if (GetBooleanProblem(property) is not { } problem)
+            if (GetBooleanProblem(column) is not { } problem)
                 continue;
 
             diagnostics.Add(DiagnosticInfo.Create(
                 ExcelGenDiagnostics.InvalidBooleanSetting,
-                GetLocation(type, property),
-                property.Name,
+                GetLocation(type, column.Property),
+                column.DisplayName,
                 type.Name,
                 problem));
             isValid = false;
@@ -552,15 +595,15 @@ internal static class ExcelGenValidator
         return isValid;
     }
 
-    private static string? GetBooleanProblem(IPropertySymbol property)
+    private static string? GetBooleanProblem(ExcelColumnSource column)
     {
-        var style = ExcelTypeMetadata.GetColumnEnumArgument(property, "BooleanStyle");
-        var hasTrueText = ExcelTypeMetadata.GetColumnArgument(property, "TrueText") != null;
-        var hasFalseText = ExcelTypeMetadata.GetColumnArgument(property, "FalseText") != null;
+        var style = ExcelTypeMetadata.GetColumnEnumArgument(column, "BooleanStyle");
+        var hasTrueText = ExcelTypeMetadata.GetColumnArgument(column, "TrueText") != null;
+        var hasFalseText = ExcelTypeMetadata.GetColumnArgument(column, "FalseText") != null;
         if (style == null && !hasTrueText && !hasFalseText)
             return null;
 
-        if (!ExcelTypeMetadata.IsBoolean(property.Type))
+        if (!ExcelTypeMetadata.IsBoolean(column.Type))
             return "BooleanStyle, TrueText and FalseText only work on bool properties";
         if ((hasTrueText || hasFalseText) && style is not (null or 0))
             return "TrueText and FalseText cannot be combined with another BooleanStyle";
@@ -571,19 +614,19 @@ internal static class ExcelGenValidator
 
     private static bool ValidateLinkSettings(
         INamedTypeSymbol type,
-        IEnumerable<IPropertySymbol> properties,
+        IEnumerable<ExcelColumnSource> columns,
         ICollection<DiagnosticInfo> diagnostics)
     {
         var isValid = true;
-        foreach (var property in properties)
+        foreach (var column in columns)
         {
-            if (ExcelTypeMetadata.GetColumnArgument(property, "IsLink") == null || ExcelTypeMetadata.IsUri(property.Type))
+            if (ExcelTypeMetadata.GetColumnArgument(column, "IsLink") == null || ExcelTypeMetadata.IsUri(column.Type))
                 continue;
 
             diagnostics.Add(DiagnosticInfo.Create(
                 ExcelGenDiagnostics.InvalidLinkSetting,
-                GetLocation(type, property),
-                property.Name,
+                GetLocation(type, column.Property),
+                column.DisplayName,
                 type.Name));
             isValid = false;
         }
@@ -593,20 +636,20 @@ internal static class ExcelGenValidator
 
     private static bool ValidateTotals(
         INamedTypeSymbol type,
-        IEnumerable<IPropertySymbol> properties,
+        IEnumerable<ExcelColumnSource> columns,
         ICollection<DiagnosticInfo> diagnostics)
     {
         var isValid = true;
-        foreach (var property in properties)
+        foreach (var column in columns)
         {
-            var total = ExcelTypeMetadata.GetColumnTotal(property);
-            if (GetTotalProblem(property, total) is not { } problem)
+            var total = ExcelTypeMetadata.GetColumnTotal(column);
+            if (GetTotalProblem(column, total) is not { } problem)
                 continue;
 
             diagnostics.Add(DiagnosticInfo.Create(
                 ExcelGenDiagnostics.InvalidTotal,
-                GetLocation(type, property),
-                property.Name,
+                GetLocation(type, column.Property),
+                column.DisplayName,
                 type.Name,
                 total.ToString(),
                 problem));
@@ -616,17 +659,17 @@ internal static class ExcelGenValidator
         return isValid;
     }
 
-    private static string? GetTotalProblem(IPropertySymbol property, ExcelTotal total)
+    private static string? GetTotalProblem(ExcelColumnSource column, ExcelTotal total)
     {
         if (total is ExcelTotal.None or ExcelTotal.Count)
             return null;
         if (total is < ExcelTotal.None or > ExcelTotal.Max)
             return "this value does not exist";
 
-        var dateType = ExcelTypeMetadata.GetDateType(property.Type);
+        var dateType = ExcelTypeMetadata.GetDateType(column.Type);
         if (dateType == ExcelDateType.TimeSpan ||
-            ExcelTypeMetadata.IsNumber(property.Type) ||
-            ExcelBooleanModel.Create(property) is { Style: ExcelBooleanStyle.Number })
+            ExcelTypeMetadata.IsNumber(column.Type) ||
+            ExcelBooleanModel.Create(column) is { Style: ExcelBooleanStyle.Number })
         {
             return null;
         }
@@ -634,7 +677,7 @@ internal static class ExcelGenValidator
         if (total is ExcelTotal.Min or ExcelTotal.Max)
             return dateType == ExcelDateType.None ? "it only works on numbers, dates and times" : null;
 
-        return ExcelTypeMetadata.IsBoolean(property.Type)
+        return ExcelTypeMetadata.IsBoolean(column.Type)
             ? "a bool also needs BooleanStyle = ExcelBooleanStyle.Number"
             : "it only works on numbers and TimeSpan";
     }
@@ -642,12 +685,12 @@ internal static class ExcelGenValidator
     private static bool ValidateFormulas(INamedTypeSymbol type, ICollection<DiagnosticInfo> diagnostics)
     {
         var isValid = true;
-        foreach (var (property, problem) in ExcelFormulaValidator.GetProblems(type))
+        foreach (var (column, problem) in ExcelFormulaValidator.GetProblems(type))
         {
             diagnostics.Add(DiagnosticInfo.Create(
                 ExcelGenDiagnostics.InvalidFormula,
-                GetLocation(type, property),
-                property.Name,
+                GetLocation(type, column.Property),
+                column.DisplayName,
                 type.Name,
                 problem));
             isValid = false;
@@ -658,13 +701,13 @@ internal static class ExcelGenValidator
 
     private static void ValidateOrderGaps(
         INamedTypeSymbol type,
-        IReadOnlyList<IPropertySymbol> properties,
+        IReadOnlyList<ExcelColumnSource> columns,
         ICollection<DiagnosticInfo> diagnostics)
     {
         if (ExcelTypeMetadata.AllowsOrderGaps(type))
             return;
 
-        var orders = properties.Select(ExcelTypeMetadata.GetColumnOrder).ToArray();
+        var orders = columns.Select(ExcelTypeMetadata.GetColumnOrder).ToArray();
         var explicitOrders = orders
             .Where(static order => order is >= 1 and <= MaximumColumns)
             .Select(static order => order!.Value)

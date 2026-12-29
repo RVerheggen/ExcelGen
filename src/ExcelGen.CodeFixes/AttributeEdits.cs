@@ -15,22 +15,19 @@ namespace ExcelGen.CodeFixes;
 /// </summary>
 internal static class AttributeEdits
 {
-    /// <summary>Returns the attributes of ExcelGen on a class or property, except those in other projects.</summary>
+    /// <summary>Returns the attributes of a class, or the styles of a property, except those in other projects.</summary>
     public static IReadOnlyList<AttributeSyntax> GetAttributes(ISymbol symbol, CancellationToken cancellationToken)
     {
         var attributes = symbol.GetAttributes().Where(static attribute =>
             ExcelTypeMetadata.IsExcelClassAttribute(attribute) || ExcelTypeMetadata.IsExcelStyleWhenAttribute(attribute));
-        if (symbol is IPropertySymbol property && ExcelTypeMetadata.GetColumnAttribute(property) is { } column)
-            attributes = attributes.Append(column);
+        return GetSyntax(attributes, cancellationToken);
+    }
 
-        return attributes
+    public static IReadOnlyList<AttributeSyntax> GetSyntax(IEnumerable<AttributeData> attributes, CancellationToken cancellationToken) =>
+        attributes
             .Select(attribute => attribute.ApplicationSyntaxReference?.GetSyntax(cancellationToken))
             .OfType<AttributeSyntax>()
             .ToArray();
-    }
-
-    public static AttributeSyntax? GetColumn(IPropertySymbol property, CancellationToken cancellationToken) =>
-        ExcelTypeMetadata.GetColumnAttribute(property)?.ApplicationSyntaxReference?.GetSyntax(cancellationToken) as AttributeSyntax;
 
     public static AttributeArgumentSyntax? GetArgument(AttributeSyntax attribute, string name) =>
         attribute.ArgumentList?.Arguments.FirstOrDefault(argument =>

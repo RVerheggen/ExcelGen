@@ -29,6 +29,7 @@ ID | Severity | Meaning
 <a id="excelgen021"></a>EXCELGEN021 | Error | `IsLink` is set on a property that is not a `Uri`
 <a id="excelgen022"></a>EXCELGEN022 | Warning | `DateFormat` contains hours or seconds, which show as `00:00` because it is only used for dates without a time. Use `DateTimeFormat` for dates with a time
 <a id="excelgen023"></a>EXCELGEN023 | Error | Excel cannot read or calculate the [`Formula`](Formulas.md) of a column, or the column cannot have one. The message tells what is wrong
+<a id="excelgen024"></a>EXCELGEN024 | Error | The [`Path`](NestedProperties.md) of a column does not lead to a public property, or two columns have the same name
 
 Nullable numeric, date and time types support number formats. Unsupported nullable property types receive `EXCELGEN003` instead of an additional `EXCELGEN007`.
 
@@ -44,6 +45,7 @@ Duplicate, impossible or missing orders (`EXCELGEN005`, `006`, `008`) | Renumber
 A property or class that is not public (`EXCELGEN013`, `014`) | Makes it public, if everything it uses is public too
 A time in `DateFormat` (`EXCELGEN022`) | Uses `DateTimeFormat` instead, if that is not set yet
 A mistake in a formula (`EXCELGEN023`) | Corrects a misspelled property name, and `;` between arguments
+A misspelled path (`EXCELGEN024`, from version 1.4) | Corrects the names
 A setting that cannot work (`EXCELGEN007`, `009` to `012`, `020`, `021`) | Removes the setting
 
 There is no fix when the right solution is not clear, such as for two columns with the same name. Visual Studio needs version 17.7 or later for these fixes. They only change your code when you choose one, and are not part of your application.
