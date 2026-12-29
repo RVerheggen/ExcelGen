@@ -1,0 +1,55 @@
+name: Documentation
+
+# Publishes the documentation site to GitHub Pages when something it shows changes on master.
+# Pull requests only build it, which finds broken links before merging.
+on:
+  push:
+    branches: [master]
+    paths: &paths
+      - README.md
+      - docfx.json
+      - dotnet-tools.json
+      - assets/**
+      - docs/**
+      - src/ExcelGen/**
+      - .github/workflows/docs.yml
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Not called "build", because that is the name of a required check in the CI workflow.
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet tool restore
+      - run: dotnet docfx docfx.json --warningsAsErrors
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/master'
+        with:
+          path: docs/_site
+
+  publish:
+    needs: site
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write # Lets GitHub Pages verify that the site comes from this workflow.
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    # A newer version waits for one that is being published, instead of stopping it halfway.
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: publish

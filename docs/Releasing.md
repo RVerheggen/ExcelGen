@@ -18,3 +18,18 @@ A version on nuget.org can be hidden but never replaced or reused, so fix mistak
 3. On GitHub, create an environment called `nuget` under *Settings > Environments*. Add yourself as required reviewer, and under *Deployment branches and tags* allow only tags that match `v*`. Releases run from their tag, so a rule for `master` would block them.
 
 Do not publish a release before the environment is protected, because GitHub creates a missing environment without any rules.
+
+## Documentation site
+
+The *Documentation* workflow publishes the site to https://rverheggen.github.io/ExcelGen/ when the documentation or the public code changes on `master`. This does not wait for a release, so mention the version with new features, such as "from version 1.2".
+
+To view the site on your own computer, run this in the root of the repository and open http://localhost:8080:
+
+```powershell
+dotnet tool restore
+dotnet docfx docfx.json --serve
+```
+
+New pages in `docs` also need a line in `docs/toc.yml` to appear in the menu.
+
+One-time setup: on GitHub, choose *GitHub Actions* as the source under *Settings > Pages*. Publishing fails until this is done.

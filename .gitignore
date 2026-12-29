@@ -429,3 +429,6 @@ FodyWeavers.xsd
 
 # Rider
 .idea/
+# Documentation site, built by DocFX
+/docs/_site/
+/docs/api/
