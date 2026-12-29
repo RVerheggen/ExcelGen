@@ -4,6 +4,8 @@
   href: Attributes.md
 - name: Column choices
   href: ColumnChoices.md
+- name: Formulas
+  href: Formulas.md
 - name: Column ordering
   href: ColumnOrdering.md
 - name: Diagnostics

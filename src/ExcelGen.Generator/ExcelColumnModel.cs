@@ -26,4 +26,5 @@ internal sealed record ExcelColumnModel(
     bool? IsLink,
     ExcelBooleanModel? Boolean,
     ExcelDateType DateType,
-    ExcelTotal Total);
+    ExcelTotal Total,
+    ExcelFormulaModel? Formula);

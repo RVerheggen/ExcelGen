@@ -370,6 +370,9 @@ internal static class ExcelMapperEmitter
             if (column.Total != ExcelTotal.None)
                 statements.Add($"ExcelGenRuntime.SetColumnTotal(ws, {index}, ExcelTotal.{column.Total});");
 
+            if (column.Formula is { } formula)
+                statements.Add(CreateFormulaStatement(model, formula, index, hasChoices));
+
             AddColumnAlignmentStatements(column, index, statements);
 
             if (column.WrapText is { } wrapText)
@@ -380,6 +383,15 @@ internal static class ExcelMapperEmitter
         });
 
         return statements;
+    }
+
+    private static string CreateFormulaStatement(ExcelModel model, ExcelFormulaModel formula, string index, bool hasChoices)
+    {
+        var texts = string.Join(", ", formula.Texts.Select(GeneratorHelpers.Literal));
+        var columns = string.Join(", ", formula.Columns.Select(column => hasChoices
+            ? $"columns[{column}]"
+            : model.Columns[column].ExcelIndex.ToString(CultureInfo.InvariantCulture)));
+        return $"ExcelGenRuntime.SetColumnFormula(ws, {index}, new string[] {{ {texts} }}, new int[] {{ {columns} }});";
     }
 
     private static void AddColumnFormatStatements(

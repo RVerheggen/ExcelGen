@@ -50,6 +50,9 @@ internal sealed class SheetColumn
     /// <summary>Set when the totals row shows a result for this column. Shared by all styles of the column.</summary>
     public ColumnTotal? Total { get; set; }
 
+    /// <summary>Set when the cells have a formula next to their value. Shared by all styles of the column.</summary>
+    public ColumnFormula? Formula { get; set; }
+
     public FontStyle Font { get; private set; }
 
     /// <summary>The style of the whole column. Without its colors, because those stop at the last row.</summary>
@@ -133,6 +136,7 @@ internal sealed class SheetColumn
         Wrap = column.Wrap;
         Width = column.Width;
         Total = column.Total;
+        Formula = column.Formula;
         TextColor ??= column.TextColor;
         Fill ??= column.Fill;
     }

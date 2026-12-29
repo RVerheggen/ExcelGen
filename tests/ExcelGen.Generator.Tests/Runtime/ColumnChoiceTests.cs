@@ -1,6 +1,3 @@
-using System.IO.Compression;
-using System.Runtime.Loader;
-using System.Runtime.Versioning;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -90,10 +87,7 @@ public sealed class ColumnChoiceTests
     [Fact]
     public void Works_the_same_for_rows_that_come_in_asynchronously()
     {
-        Assert.SkipUnless(
-            typeof(ExcelWorkbook).Assembly.GetCustomAttributes(false).OfType<TargetFrameworkAttribute>().Single()
-                .FrameworkName.StartsWith(".NETCoreApp", StringComparison.Ordinal),
-            "The build for older frameworks does not read rows asynchronously.");
+        Assert.SkipUnless(TestExport.SupportsAsync, "The build for older frameworks does not read rows asynchronously.");
         const string choices = "columns => { columns.Salary.Remove(); columns.Name.Header = \"Naam\"; columns.IsOld.IsHidden = true; }, \"Rows\"";
 
         AssertSameFile($"Create<Full>().ToExcel({choices})", $"ReadAsync(Create<Full>()).ToExcel({choices})");
@@ -309,61 +303,10 @@ public sealed class ColumnChoiceTests
         Assert.All(expectedParts, part => Assert.Equal(part.Value, actualParts[part.Key]));
     }
 
-    private static SortedDictionary<string, string> ReadParts(string workbook, string models)
-    {
-        using var stream = new MemoryStream(Save(Compile(workbook, models)()));
-        using var archive = new ZipArchive(stream);
-        var parts = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        foreach (var entry in archive.Entries)
-        {
-            using var reader = new StreamReader(entry.Open());
-            parts.Add(entry.FullName, reader.ReadToEnd());
-        }
-
-        return parts;
-    }
-
-    // Rows that come in asynchronously cannot be saved synchronously. Everything here completes immediately.
-    private static byte[] Save(ExcelWorkbook workbook) => workbook.ToByteArrayAsync(cancellationToken: CancellationToken.None).GetAwaiter().GetResult();
+    private static SortedDictionary<string, string> ReadParts(string workbook, string models) =>
+        TestExport.ReadParts(Compile(workbook, models)());
 
     private static ClosedXML.Excel.XLWorkbook Open(string workbook) => ExcelFile.Open(Compile(workbook)());
 
-    private static Func<ExcelWorkbook> Compile(string workbook, string models = "")
-    {
-        var usesAsync = workbook.Contains("ReadAsync", StringComparison.Ordinal);
-        var result = GeneratorTestHarness.Run($$"""
-            using System;
-            using System.Collections.Generic;
-            using System.Threading.Tasks;
-            using ExcelGen;
-            namespace Demo;
-            {{Models}}
-            {{models}}
-            public static class Program
-            {
-                public static ExcelWorkbook Run() => {{workbook}};
-
-                private static List<T> Create<T>() where T : new() => new List<T> { new T(), new T() };
-
-                private static ExcelWorkbook Create(Action<ExcelWorkbook> addSheets)
-                {
-                    var workbook = new ExcelWorkbook();
-                    addSheets(workbook);
-                    return workbook;
-                }
-
-                {{(usesAsync ? "private static async IAsyncEnumerable<T> ReadAsync<T>(IEnumerable<T> items) { await Task.CompletedTask; foreach (var item in items) yield return item; }" : string.Empty)}}
-            }
-            """);
-        result.Compiles();
-
-        using var assembly = new MemoryStream();
-        Assert.True(result.UpdatedCompilation.Emit(assembly).Success);
-        assembly.Position = 0;
-        return new AssemblyLoadContext("Choices", isCollectible: true)
-            .LoadFromStream(assembly)
-            .GetType("Demo.Program")!
-            .GetMethod("Run")!
-            .CreateDelegate<Func<ExcelWorkbook>>();
-    }
+    private static Func<ExcelWorkbook> Compile(string workbook, string models = "") => TestExport.Compile(Models + models, workbook);
 }

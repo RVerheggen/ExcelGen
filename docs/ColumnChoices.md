@@ -50,6 +50,7 @@ people.ToExcel(WithoutPrivateData).SaveAs("people.xlsx");
 ## Good to know
 
 - A removed column loses its total. Without any totals left, there is no totals row. The label goes to the first visible column, unless that has a total itself.
+- [Formulas](Formulas.md) follow the columns that are left. When a column that they need is removed, only their value remains, which can still reveal something about it.
 - Conditional styles keep working when their condition uses a removed column.
 - These mistakes throw an exception in `ToExcel` or `AddSheet`, before anything is saved: two columns with the same header (ignoring case), an empty header, and removing all columns.
 - Columns can only be changed inside the call. Changing one later throws an exception too.

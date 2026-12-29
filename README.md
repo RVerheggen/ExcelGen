@@ -82,6 +82,17 @@ To use the same look for all exports in a project, set defaults once (from versi
 
 From version 1.2, this also works for the [formats of dates and decimals](docs/Attributes.md#default-formats). [Classes can still differ](docs/Attributes.md#exceldefaultsattribute) from these defaults.
 
+### Formulas
+
+From version 1.3, a column can have an Excel formula. Names in braces are other columns in the same row:
+
+```csharp
+[ExcelColumn(Formula = "{Price} * {Quantity}")]
+public decimal Amount => Price * Quantity;
+```
+
+Mistakes in formulas are compiler errors. See [Formulas](docs/Formulas.md) for details.
+
 ### Different columns per export
 
 From version 1.3, a single export can rename, hide or leave out columns, for example to keep salaries from some users:
@@ -149,7 +160,7 @@ Exporting 50,000 rows with 10 columns:
 
 Measured on .NET 10 with an AMD Ryzen 7 9800X3D. See [Benchmarks](docs/Benchmarks.md) for versions, file sizes, stronger compression, and how to run them yourself.
 
-Keep in mind that these libraries have different goals. ExcelGen only creates files from lists of objects. Most of the others can do things that ExcelGen cannot, such as writing formulas and images or reading existing files.
+Keep in mind that these libraries have different goals. ExcelGen only creates files from lists of objects. Most of the others can do things that ExcelGen cannot, such as adding images or charts and reading existing files.
 
 ## How it works
 
@@ -187,6 +198,7 @@ These pages are also on the [documentation site](https://rverheggen.github.io/Ex
 
 - [Attributes](docs/Attributes.md): all options and supported property types
 - [Column choices](docs/ColumnChoices.md): rename, hide or leave out columns in a single export
+- [Formulas](docs/Formulas.md): let Excel calculate columns
 - [Column ordering](docs/ColumnOrdering.md)
 - [Diagnostics](docs/Diagnostics.md): the errors and warnings, and how they affect generation
 - [Benchmarks](docs/Benchmarks.md)

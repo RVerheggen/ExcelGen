@@ -27,6 +27,10 @@ internal sealed class SheetWriter
     private const double PaddingPixels = 5;
     private const double DefaultWidth = 9.140625;
 
+    // The lengths of "<v>" and "<v>1</v></c>", with which cells start or end.
+    private const int ValueStartLength = 3;
+    private const int BooleanValueLength = 12;
+
     // The filter button covers the right side of the header, including some space next to it.
     private const double FilterButtonPixels = 18;
 
@@ -193,14 +197,17 @@ internal sealed class SheetWriter
     {
         var target = BeginCell(row, column);
         target.Total?.Add();
-        WriteText(target, target.Data, text, isBold: false);
+        if (target.Formula != null)
+            WriteFormulaText(target, text);
+        else
+            WriteText(target, target.Data, text, isBold: false);
     }
 
     public void WriteGuid(int row, int column, Guid value)
     {
         var target = BeginCell(row, column);
         target.Total?.Add();
-        _writer.Write(target.Data.Text);
+        WriteStart(target, target.Data.Text);
         var length = _writer.Write(value);
         if (ShouldMeasure(target))
             target.MeasureLast(_writer, length);
@@ -275,7 +282,7 @@ internal sealed class SheetWriter
     {
         var target = BeginCell(row, column);
         var hasTime = value.Ticks % TimeSpan.TicksPerDay != 0;
-        _writer.Write(hasTime ? target.DateTime.Number : target.Date.Number);
+        WriteStart(target, hasTime ? target.DateTime.Number : target.Date.Number);
 
         double serial;
         int length;
@@ -305,14 +312,14 @@ internal sealed class SheetWriter
     public void WriteTime(int row, int column, TimeSpan value)
     {
         var target = BeginCell(row, column);
-        _writer.Write(target.Time.Number);
+        WriteStart(target, target.Time.Number);
         EndDate(target, value.TotalDays, _writer.Write(value.TotalDays), SheetColumn.GetElapsedTimeSample(value.TotalDays));
     }
 
     public void WriteTimeOfDay(int row, int column, TimeSpan value)
     {
         var target = BeginCell(row, column);
-        _writer.Write(target.GetTimeOfDay(_sheetStyle, _styles).Number);
+        WriteStart(target, target.GetTimeOfDay(_sheetStyle, _styles).Number);
         EndDate(target, value.TotalDays, _writer.Write(value.TotalDays), SheetColumn.TimeOfDaySample);
     }
 
@@ -600,7 +607,7 @@ internal sealed class SheetWriter
     private SheetColumn BeginNumber(int row, int column)
     {
         var target = BeginCell(row, column);
-        _writer.Write(target.Data.Number);
+        WriteStart(target, target.Data.Number);
         return target;
     }
 
@@ -624,16 +631,45 @@ internal sealed class SheetWriter
     private void WriteBoolean(SheetColumn target, CellStart start, bool value)
     {
         target.Total?.Add();
-        _writer.Write(value ? start.True : start.False);
+        WriteStart(target, value ? start.True : start.False, BooleanValueLength);
         if (ShouldMeasure(target))
             target.MeasureText(LongestBoolean, isBold: false);
     }
 
-    private void WriteText(SheetColumn target, CellStart start, string text, bool isBold)
+    /// <summary>Writes the start of a data cell. A formula goes before the value, which is at the end of the start.</summary>
+    private void WriteStart(SheetColumn target, byte[] start, int valueLength = ValueStartLength)
+    {
+        if (target.Formula == null)
+        {
+            _writer.Write(start);
+            return;
+        }
+
+        _writer.Write(start, 0, start.Length - valueLength);
+        target.Formula.Write(_writer, _row);
+        _writer.Write(start, start.Length - valueLength, valueLength);
+    }
+
+    // The notation that keeps spaces at the start and end cannot be combined with a formula.
+    private void WriteFormulaText(SheetColumn target, string text)
+    {
+        EnsureTextFits(text);
+        WriteStart(target, target.Data.Text);
+        XmlText.Write(_writer, text);
+        _writer.Write(ValueEnd);
+        if (ShouldMeasure(target))
+            target.MeasureText(text, isBold: false);
+    }
+
+    private static void EnsureTextFits(string text)
     {
         if (text.Length > MaximumTextLength)
             throw new ArgumentException("Excel cells can hold at most 32,767 characters.", nameof(text));
+    }
 
+    private void WriteText(SheetColumn target, CellStart start, string text, bool isBold)
+    {
+        EnsureTextFits(text);
         if (text.Length > 0 && (text[0] <= ' ' || text[text.Length - 1] <= ' '))
         {
             _writer.Write(start.SpacedText);
