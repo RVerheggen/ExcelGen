@@ -39,6 +39,14 @@ workbook.SaveTo(stream);
 
 Your data is read when you save, so keep a database connection open until then. For smaller files that take longer to write, pass `CompressionLevel.Optimal` when saving.
 
+## Values of other objects
+
+```csharp
+[ExcelColumn(Path = "Name", Name = "Customer")]
+[ExcelColumn(Path = "Address.City", Name = "City")]
+public Customer? Customer { get; set; }
+```
+
 ## Formulas
 
 Names in braces are other columns in the same row, and mistakes are compiler errors:

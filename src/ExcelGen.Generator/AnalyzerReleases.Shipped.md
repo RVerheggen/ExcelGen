@@ -44,3 +44,11 @@ EXCELGEN022 | ExcelGen | Warning | DateFormat shows a time
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
 EXCELGEN023 | ExcelGen | Error | Formula cannot be used
+
+## Release 1.4.0
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+EXCELGEN024 | ExcelGen | Error | Path of a column cannot be used
