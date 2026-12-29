@@ -19,24 +19,30 @@ internal static class ExcelMapperEmitter
             .AddMembers(
                 NamespaceDeclaration(ParseName("ExcelGen.Runtime"))
                     .AddMembers(CreateMapperClass(model, supportsNullable ? "?" : string.Empty, supportsAsync)));
-
-        return compilationUnit.ToGeneratedSource(supportsNullable);
+        var source = compilationUnit.ToGeneratedSource(supportsNullable);
+        return model.Columns.Count > 0
+            ? source + ExcelColumnChoicesEmitter.Emit(model, supportsNullable ? "?" : string.Empty, supportsAsync)
+            : source;
     }
 
     private static ClassDeclarationSyntax CreateMapperClass(ExcelModel model, string nullable, bool supportsAsync) =>
         GeneratorHelpers.GeneratedClass($"{model.Type.Name}_ExcelMapper")
-            .AddModifiers(Token(SyntaxKind.InternalKeyword), Token(SyntaxKind.StaticKeyword))
+            .AddModifiers(Token(SyntaxKind.InternalKeyword), Token(SyntaxKind.StaticKeyword), Token(SyntaxKind.PartialKeyword))
             .AddMembers(
                 CreateAddSheetMethod(model, isAsync: false),
-                CreateStartSheetMethod(model),
-                CreateWriteSheetMethod(model),
-                CreateWriteHeaderMethod(model),
-                CreateWriteRowMethod(model, nullable),
-                CreateApplyColumnStylesMethod(model),
-                CreateApplyColumnWidthsMethod(model),
-                CreateApplyColumnVisibilityMethod(model))
+                CreateWorksheetMethod("StartSheet", CreateStartSheetStatements(model, hasChoices: false)),
+                CreateWorksheetMethod("WriteSheet", CreateWriteSheetStatements(model, hasChoices: false))
+                    .AddParameterListParameters(GeneratorHelpers.Parameter("items", $"IEnumerable<{model.Type.FullName}>")),
+                CreateWorksheetMethod("WriteHeader", CreateWriteHeaderStatements(model, hasChoices: false)),
+                CreateWorksheetMethod("WriteRow", CreateWriteRowStatements(model, nullable, hasChoices: false))
+                    .AddParameterListParameters(
+                        GeneratorHelpers.Parameter("rowIndex", "int"),
+                        GeneratorHelpers.Parameter("item", model.Type.FullName)),
+                CreateWorksheetMethod("ApplyColumnStyles", CreateApplyColumnStylesStatements(model, hasChoices: false)),
+                CreateWorksheetMethod("ApplyExplicitColumnWidths", CreateApplyColumnWidthsStatements(model, hasChoices: false)),
+                CreateWorksheetMethod("ApplyColumnVisibility", CreateApplyColumnVisibilityStatements(model, hasChoices: false)))
             .AddMembers(supportsAsync ? [CreateAddSheetMethod(model, isAsync: true)] : [])
-            .AddMembers(HasTotals(model) ? [CreateWriteTotalsMethod(model)] : [])
+            .AddMembers(model.HasTotals ? [CreateWriteTotalsMethod(model)] : [])
             .AddMembers(model.Columns
                 .Select(static column => column.Enum)
                 .OfType<ExcelEnumModel>()
@@ -44,14 +50,46 @@ internal static class ExcelMapperEmitter
                 .Select(model => CreateGetEnumNameMethod(model, nullable))
                 .ToArray());
 
+    private static MethodDeclarationSyntax CreateWorksheetMethod(string name, IEnumerable<string> statements) =>
+        GeneratorHelpers.VoidMethod(name, statements, GeneratorHelpers.Parameter("ws", "ExcelWorksheet"));
+
+    /// <summary>
+    /// Creates statements for each column, which get the expression for its position. With choices, that is a
+    /// lookup, and the statements only run when the column is not removed. Those exports have their own methods, so
+    /// that normal exports do not have to look up anything.
+    /// </summary>
+    private static List<string> CreateColumnStatements(
+        ExcelModel model,
+        bool hasChoices,
+        Action<ExcelColumnModel, string, ICollection<string>> add)
+    {
+        var statements = new List<string>();
+        for (var position = 0; position < model.Columns.Count; position++)
+        {
+            var column = model.Columns[position];
+            if (!hasChoices)
+            {
+                add(column, column.ExcelIndex.ToString(CultureInfo.InvariantCulture), statements);
+                continue;
+            }
+
+            var columnStatements = new List<string>();
+            add(column, $"columns[{position}]", columnStatements);
+            if (columnStatements.Count > 0)
+                statements.Add($"if (columns[{position}] != 0)\r\n{{\r\n    {string.Join("\r\n    ", columnStatements)}\r\n}}");
+        }
+
+        return statements;
+    }
+
     private static MethodDeclarationSyntax CreateAddSheetMethod(ExcelModel model, bool isAsync)
     {
-        var statements = new List<StatementSyntax>();
+        var statements = new List<string>();
         if (model.Columns.Any(static column => column.Boolean is { Style: ExcelBooleanStyle.Checkbox }))
-            statements.Add(ParseStatement("ExcelGenRuntime.EnableCheckboxes(wb);"));
-        statements.Add(ParseStatement(isAsync
-            ? $"ExcelGenRuntime.{GeneratorNames.AddAsyncSheetMethod}(wb, sheetName, items, StartSheet, WriteRow, {(HasTotals(model) ? "WriteTotals" : "null")});"
-            : "ExcelGenRuntime.AddSheet(wb, sheetName, items, WriteSheet);"));
+            statements.Add("ExcelGenRuntime.EnableCheckboxes(wb);");
+        statements.Add(isAsync
+            ? $"ExcelGenRuntime.{GeneratorNames.AddAsyncSheetMethod}(wb, sheetName, items, StartSheet, WriteRow, {(model.HasTotals ? "WriteTotals" : "null")});"
+            : "ExcelGenRuntime.AddSheet(wb, sheetName, items, WriteSheet);");
 
         return GeneratorHelpers.VoidMethod(
             "AddSheet",
@@ -61,49 +99,43 @@ internal static class ExcelMapperEmitter
             GeneratorHelpers.Parameter("items", $"{(isAsync ? "IAsyncEnumerable" : "IEnumerable")}<{model.Type.FullName}>"));
     }
 
-    private static MethodDeclarationSyntax CreateStartSheetMethod(ExcelModel model)
+    public static List<string> CreateStartSheetStatements(ExcelModel model, bool hasChoices)
     {
-        var statements = new List<StatementSyntax>();
+        var statements = new List<string>();
 
         // The runtime writes cells straight to the file format, so all settings must come before the first cell.
         AddFontStatement(model, statements);
         AddWorksheetWrapStatement(model, statements);
-        AddHeaderColorStatements(model, statements);
+        AddHeaderColorStatements(model, statements, hasChoices);
         AddAutoSizeStatement(model, statements);
-        AddHeaderRowStatements(model, statements);
-        statements.Add(ParseStatement("ApplyColumnStyles(ws);"));
-        statements.Add(ParseStatement("ApplyExplicitColumnWidths(ws);"));
-        statements.Add(ParseStatement("ApplyColumnVisibility(ws);"));
-        statements.Add(ParseStatement("WriteHeader(ws);"));
+        AddHeaderRowStatements(model, statements, hasChoices);
+        statements.Add(hasChoices ? "ApplyColumnStyles(ws, columns);" : "ApplyColumnStyles(ws);");
+        statements.Add(hasChoices ? "ApplyExplicitColumnWidths(ws, columns);" : "ApplyExplicitColumnWidths(ws);");
+        statements.Add(hasChoices ? "ApplyColumnVisibility(ws, settings, columns);" : "ApplyColumnVisibility(ws);");
+        statements.Add(hasChoices ? "WriteHeader(ws, settings, columns);" : "WriteHeader(ws);");
 
-        return GeneratorHelpers.VoidMethod(
-            "StartSheet",
-            statements,
-            GeneratorHelpers.Parameter("ws", "ExcelWorksheet"));
+        return statements;
     }
 
-    private static MethodDeclarationSyntax CreateWriteSheetMethod(ExcelModel model)
+    public static List<string> CreateWriteSheetStatements(ExcelModel model, bool hasChoices)
     {
-        var statements = new List<StatementSyntax>();
-        statements.Add(ParseStatement("StartSheet(ws);"));
-        statements.Add(ParseStatement("int row = 2;"));
-        statements.Add(ParseStatement(
-            "foreach (var it in items) { " +
-            "if (it is null) throw new global::System.InvalidOperationException(" +
-            "\"Item \" + (row - 1) + \" of the list is null. Remove null items before exporting.\"); " +
-            "WriteRow(ws, row++, it); }"));
-        if (HasTotals(model))
-            statements.Add(ParseStatement("WriteTotals(ws, row);"));
+        var statements = new List<string>();
+        statements.Add(hasChoices ? "StartSheet(ws, settings, columns);" : "StartSheet(ws);");
+        statements.Add("int row = 2;");
+        statements.Add(
+            "foreach (var it in items)\r\n{\r\n" +
+            "    if (it is null)\r\n        throw new global::System.InvalidOperationException(" +
+            "\"Item \" + (row - 1) + \" of the list is null. Remove null items before exporting.\");\r\n" +
+            (hasChoices ? "    WriteRow(ws, row++, it, columns);\r\n}" : "    WriteRow(ws, row++, it);\r\n}"));
+        if (model.HasTotals)
+        {
+            statements.Add(hasChoices
+                ? $"ExcelGenRuntime.WriteTotals(ws, row, columns, {GeneratorHelpers.Literal(model.TotalLabel)});"
+                : "WriteTotals(ws, row);");
+        }
 
-        return GeneratorHelpers.VoidMethod(
-            "WriteSheet",
-            statements,
-            GeneratorHelpers.Parameter("ws", "ExcelWorksheet"),
-            GeneratorHelpers.Parameter("items", $"IEnumerable<{model.Type.FullName}>"));
+        return statements;
     }
-
-    private static bool HasTotals(ExcelModel model) =>
-        model.Columns.Any(static column => column.Total != ExcelTotal.None);
 
     private static MethodDeclarationSyntax CreateWriteTotalsMethod(ExcelModel model)
     {
@@ -114,92 +146,95 @@ internal static class ExcelMapperEmitter
         var labelIndex = model.TotalLabel.Length > 0 && labelColumn is { Total: ExcelTotal.None } ? labelColumn.ExcelIndex : 0;
         return GeneratorHelpers.VoidMethod(
             "WriteTotals",
-            [ParseStatement($"ExcelGenRuntime.WriteTotals(ws, row, {labelIndex}, {GeneratorHelpers.Literal(model.TotalLabel)});")],
+            [$"ExcelGenRuntime.WriteTotals(ws, row, {labelIndex}, {GeneratorHelpers.Literal(model.TotalLabel)});"],
             GeneratorHelpers.Parameter("ws", "ExcelWorksheet"),
             GeneratorHelpers.Parameter("row", "int"));
     }
 
-    private static void AddFontStatement(ExcelModel model, ICollection<StatementSyntax> statements)
+    private static void AddFontStatement(ExcelModel model, ICollection<string> statements)
     {
         if (model.FontSize is not > 0 && string.IsNullOrEmpty(model.FontName))
             return;
 
         var fontLiteral = GeneratorHelpers.NullableLiteral(model.FontName);
         var sizeLiteral = (model.FontSize ?? 0).ToString(CultureInfo.InvariantCulture);
-        statements.Add(ParseStatement($"ExcelGenRuntime.SetDefaultFont(ws, {fontLiteral}, {sizeLiteral});"));
+        statements.Add($"ExcelGenRuntime.SetDefaultFont(ws, {fontLiteral}, {sizeLiteral});");
     }
 
-    private static void AddHeaderColorStatements(ExcelModel model, ICollection<StatementSyntax> statements)
+    private static void AddHeaderColorStatements(ExcelModel model, ICollection<string> statements, bool hasChoices)
     {
         if (model.HeaderTextColor is { } textColor)
         {
-            statements.Add(ParseStatement(
-                $"ExcelGenRuntime.SetHeaderTextColor(ws, {textColor.R}, {textColor.G}, {textColor.B});"));
+            statements.Add(
+                $"ExcelGenRuntime.SetHeaderTextColor(ws, {textColor.R}, {textColor.G}, {textColor.B});");
         }
 
         if (model.HeaderColor is not { } color || model.Columns.Count == 0)
             return;
 
-        statements.Add(ParseStatement(
+        statements.Add(
             $"ExcelGenRuntime.SetHeaderBackgroundColor(ws, {color.R}, {color.G}, {color.B}, " +
-            $"{model.Columns.Max(static column => column.ExcelIndex)});"));
+            $"{GetLastColumn(model, hasChoices)});");
     }
+
+    private static string GetFirstColumn(ExcelModel model, bool hasChoices) => hasChoices
+        ? "ExcelGenRuntime.GetFirstColumn(columns)"
+        : model.Columns.Min(static column => column.ExcelIndex).ToString(CultureInfo.InvariantCulture);
+
+    private static string GetLastColumn(ExcelModel model, bool hasChoices) => hasChoices
+        ? "ExcelGenRuntime.GetLastColumn(columns)"
+        : model.Columns.Max(static column => column.ExcelIndex).ToString(CultureInfo.InvariantCulture);
 
     private static void AddWorksheetWrapStatement(
         ExcelModel model,
-        ICollection<StatementSyntax> statements)
+        ICollection<string> statements)
     {
         if (model.WrapText is { } wrapText)
         {
-            statements.Add(ParseStatement(
-                $"ExcelGenRuntime.SetWorksheetWrapText(ws, {GetBooleanLiteral(wrapText)});"));
+            statements.Add(
+                $"ExcelGenRuntime.SetWorksheetWrapText(ws, {GetBooleanLiteral(wrapText)});");
         }
     }
 
-    private static void AddHeaderRowStatements(ExcelModel model, ICollection<StatementSyntax> statements)
+    private static void AddHeaderRowStatements(ExcelModel model, ICollection<string> statements, bool hasChoices)
     {
         if (model.Columns.Count == 0)
             return;
 
         if (model.FreezeHeader)
-            statements.Add(ParseStatement("ExcelGenRuntime.FreezeHeaderRow(ws);"));
+            statements.Add("ExcelGenRuntime.FreezeHeaderRow(ws);");
         if (model.AutoFilter)
         {
-            statements.Add(ParseStatement(
-                $"ExcelGenRuntime.EnableAutoFilter(ws, {model.Columns.Min(static column => column.ExcelIndex)}, " +
-                $"{model.Columns.Max(static column => column.ExcelIndex)});"));
+            statements.Add(
+                $"ExcelGenRuntime.EnableAutoFilter(ws, {GetFirstColumn(model, hasChoices)}, {GetLastColumn(model, hasChoices)});");
         }
     }
 
-    private static void AddAutoSizeStatement(ExcelModel model, ICollection<StatementSyntax> statements)
+    private static void AddAutoSizeStatement(ExcelModel model, ICollection<string> statements)
     {
         if (model.AutoSizeColumns)
-            statements.Add(ParseStatement("ExcelGenRuntime.EnableColumnAutoSize(ws);"));
+            statements.Add("ExcelGenRuntime.EnableColumnAutoSize(ws);");
     }
 
-    private static MethodDeclarationSyntax CreateWriteHeaderMethod(ExcelModel model)
+    public static List<string> CreateWriteHeaderStatements(ExcelModel model, bool hasChoices)
     {
-        var statements = new List<StatementSyntax>();
-        foreach (var column in model.Columns)
+        var statements = CreateColumnStatements(model, hasChoices, (column, index, statements) =>
         {
-            statements.Add(ParseStatement(
-                $"ExcelGenRuntime.SetHeaderCell(ws, 1, {column.ExcelIndex}, " +
-                $"{GeneratorHelpers.Literal(column.ColumnName)});"));
-        }
+            statements.Add(
+                $"ExcelGenRuntime.SetHeaderCell(ws, 1, {index}, " +
+                $"{(hasChoices ? $"settings.{GeneratorHelpers.EscapeKeyword(column.PropertyName)}.Header" : GeneratorHelpers.Literal(column.ColumnName))});");
+        });
 
-        return GeneratorHelpers.VoidMethod(
-            "WriteHeader",
-            statements,
-            GeneratorHelpers.Parameter("ws", "ExcelWorksheet"));
+        return statements;
     }
 
-    private static MethodDeclarationSyntax CreateWriteRowMethod(ExcelModel model, string nullable)
+    public static List<string> CreateWriteRowStatements(ExcelModel model, string nullable, bool hasChoices)
     {
-        var statements = new List<StatementSyntax>();
+        var statements = new List<string>();
         if (model.RowStyles.Count > 0)
-            statements.Add(ParseStatement($"int rowStyle = {GetStyleNumber(model.RowStyles, step: 1)};"));
+            statements.Add($"int rowStyle = {GetStyleNumber(model.RowStyles, step: 1)};");
 
-        foreach (var column in model.Columns)
+        statements.AddRange(CreateColumnStatements(model, hasChoices, (column, index, cells) =>
         {
             if (model.RowStyles.Count + column.Styles.Count > 0)
             {
@@ -209,7 +244,7 @@ internal static class ExcelMapperEmitter
                     (_, 0) => GetStyleNumber(column.Styles, step: 1),
                     _ => $"({GetStyleNumber(column.Styles, model.RowStyles.Count + 1)}) + rowStyle"
                 };
-                statements.Add(ParseStatement($"ExcelGenRuntime.UseColumnStyle(ws, {column.ExcelIndex}, {style});"));
+                cells.Add($"ExcelGenRuntime.UseColumnStyle(ws, {index}, {style});");
             }
 
             // Unsupported types could otherwise convert implicitly to an unintended overload, such as char to long.
@@ -233,19 +268,14 @@ internal static class ExcelMapperEmitter
                 { Boolean.Style: ExcelBooleanStyle.Checkbox } => "SetCheckbox",
                 _ => "SetCellValue"
             };
-            statements.Add(ParseStatement($"ExcelGenRuntime.{method}(ws, rowIndex, {column.ExcelIndex}, {value});"));
-        }
+            cells.Add($"ExcelGenRuntime.{method}(ws, rowIndex, {index}, {value});");
+        }));
 
         if (model.Columns.Any(static column => column.BackgroundColor != null || column.Styles.Any(HasBackground)) ||
             model.RowStyles.Any(HasBackground))
-            statements.Add(ParseStatement("ExcelGenRuntime.CompleteRow(ws, rowIndex);"));
+            statements.Add("ExcelGenRuntime.CompleteRow(ws, rowIndex);");
 
-        return GeneratorHelpers.VoidMethod(
-            "WriteRow",
-            statements,
-            GeneratorHelpers.Parameter("ws", "ExcelWorksheet"),
-            GeneratorHelpers.Parameter("rowIndex", "int"),
-            GeneratorHelpers.Parameter("item", model.Type.FullName));
+        return statements;
     }
 
     private static string GetStyleNumber(IReadOnlyList<ExcelConditionalStyle> styles, int step) =>
@@ -298,134 +328,129 @@ internal static class ExcelMapperEmitter
         return column.IsNullable && conversion.Length > 0 ? "?" + conversion : conversion;
     }
 
-    private static MethodDeclarationSyntax CreateApplyColumnWidthsMethod(ExcelModel model)
+    public static List<string> CreateApplyColumnWidthsStatements(ExcelModel model, bool hasChoices)
     {
-        var statements = new List<StatementSyntax>();
-        foreach (var column in model.Columns)
+        var statements = CreateColumnStatements(model, hasChoices, (column, index, statements) =>
         {
             if (column.Width is { } width)
             {
-                statements.Add(ParseStatement(
-                    $"ExcelGenRuntime.SetColumnWidth(ws, {column.ExcelIndex}, {width});"));
+                statements.Add(
+                    $"ExcelGenRuntime.SetColumnWidth(ws, {index}, {width});");
             }
-        }
+        });
 
-        return GeneratorHelpers.VoidMethod(
-            "ApplyExplicitColumnWidths",
-            statements,
-            GeneratorHelpers.Parameter("ws", "ExcelWorksheet"));
+        return statements;
     }
 
-    private static MethodDeclarationSyntax CreateApplyColumnStylesMethod(ExcelModel model)
+    public static List<string> CreateApplyColumnStylesStatements(ExcelModel model, bool hasChoices)
     {
-        var statements = new List<StatementSyntax>();
-        foreach (var column in model.Columns)
+        var statements = CreateColumnStatements(model, hasChoices, (column, index, statements) =>
         {
-            AddColumnFormatStatements(column, statements);
+            AddColumnFormatStatements(column, index, statements);
 
             if (column.TextColor is { } textColor)
             {
-                statements.Add(ParseStatement(
-                    $"ExcelGenRuntime.SetColumnTextColor(ws, {column.ExcelIndex}, {textColor.R}, {textColor.G}, {textColor.B});"));
+                statements.Add(
+                    $"ExcelGenRuntime.SetColumnTextColor(ws, {index}, {textColor.R}, {textColor.G}, {textColor.B});");
             }
 
             if (column.BackgroundColor is { } color)
             {
-                statements.Add(ParseStatement(
-                    $"ExcelGenRuntime.SetColumnBackgroundColor(ws, {column.ExcelIndex}, {color.R}, {color.G}, {color.B});"));
+                statements.Add(
+                    $"ExcelGenRuntime.SetColumnBackgroundColor(ws, {index}, {color.R}, {color.G}, {color.B});");
             }
 
             foreach (var style in GetStyleCombinations(model, column))
             {
-                statements.Add(ParseStatement(
-                    $"ExcelGenRuntime.AddColumnStyle(ws, {column.ExcelIndex}, {GetArgbLiteral(style.TextColor)}, " +
-                    $"{GetArgbLiteral(style.BackgroundColor)}, {GetBooleanLiteral(style.IsBold)});"));
+                statements.Add(
+                    $"ExcelGenRuntime.AddColumnStyle(ws, {index}, {GetArgbLiteral(style.TextColor)}, " +
+                    $"{GetArgbLiteral(style.BackgroundColor)}, {GetBooleanLiteral(style.IsBold)});");
             }
 
             if (column.Total != ExcelTotal.None)
-                statements.Add(ParseStatement($"ExcelGenRuntime.SetColumnTotal(ws, {column.ExcelIndex}, ExcelTotal.{column.Total});"));
+                statements.Add($"ExcelGenRuntime.SetColumnTotal(ws, {index}, ExcelTotal.{column.Total});");
 
-            AddColumnAlignmentStatements(column, statements);
+            AddColumnAlignmentStatements(column, index, statements);
 
             if (column.WrapText is { } wrapText)
             {
-                statements.Add(ParseStatement(
-                    $"ExcelGenRuntime.SetColumnWrapText(ws, {column.ExcelIndex}, {GetBooleanLiteral(wrapText)});"));
+                statements.Add(
+                    $"ExcelGenRuntime.SetColumnWrapText(ws, {index}, {GetBooleanLiteral(wrapText)});");
             }
-        }
+        });
 
-        return GeneratorHelpers.VoidMethod(
-            "ApplyColumnStyles",
-            statements,
-            GeneratorHelpers.Parameter("ws", "ExcelWorksheet"));
+        return statements;
     }
 
     private static void AddColumnFormatStatements(
         ExcelColumnModel column,
-        ICollection<StatementSyntax> statements)
+        string index,
+        ICollection<string> statements)
     {
         if (column.Format is { } format)
         {
-            statements.Add(ParseStatement(
-                $"ExcelGenRuntime.SetColumnNumberFormat(ws, {column.ExcelIndex}, " +
-                $"{GeneratorHelpers.Literal(format)});"));
+            statements.Add(
+                $"ExcelGenRuntime.SetColumnNumberFormat(ws, {index}, " +
+                $"{GeneratorHelpers.Literal(format)});");
         }
 
         if (column.DateFormat != null || column.DateTimeFormat != null)
         {
-            statements.Add(ParseStatement(
-                $"ExcelGenRuntime.SetColumnDateFormats(ws, {column.ExcelIndex}, " +
-                $"{GeneratorHelpers.NullableLiteral(column.DateFormat)}, {GeneratorHelpers.NullableLiteral(column.DateTimeFormat)});"));
+            statements.Add(
+                $"ExcelGenRuntime.SetColumnDateFormats(ws, {index}, " +
+                $"{GeneratorHelpers.NullableLiteral(column.DateFormat)}, {GeneratorHelpers.NullableLiteral(column.DateTimeFormat)});");
         }
 
         var reserveWidth = column.DateType switch
         {
-            ExcelDateType.DateTime or ExcelDateType.DateTimeOffset => $"ReserveDateWidth(ws, {column.ExcelIndex}, false)",
-            ExcelDateType.TimeSpan => $"ReserveDateWidth(ws, {column.ExcelIndex}, true)",
-            ExcelDateType.DateOnly => $"ReserveDateOnlyWidth(ws, {column.ExcelIndex})",
-            ExcelDateType.TimeOnly => $"ReserveTimeOfDayWidth(ws, {column.ExcelIndex})",
+            ExcelDateType.DateTime or ExcelDateType.DateTimeOffset => $"ReserveDateWidth(ws, {index}, false)",
+            ExcelDateType.TimeSpan => $"ReserveDateWidth(ws, {index}, true)",
+            ExcelDateType.DateOnly => $"ReserveDateOnlyWidth(ws, {index})",
+            ExcelDateType.TimeOnly => $"ReserveTimeOfDayWidth(ws, {index})",
             _ => null
         };
         if (reserveWidth != null)
-            statements.Add(ParseStatement($"ExcelGenRuntime.{reserveWidth};"));
+            statements.Add($"ExcelGenRuntime.{reserveWidth};");
     }
 
     private static void AddColumnAlignmentStatements(
         ExcelColumnModel column,
-        ICollection<StatementSyntax> statements)
+        string index,
+        ICollection<string> statements)
     {
         if (column.HorizontalAlignment is { } horizontal)
         {
-            statements.Add(ParseStatement(
-                $"ExcelGenRuntime.SetColumnHorizontalAlignment(ws, {column.ExcelIndex}, " +
-                $"{GetHorizontalAlignmentExpression(horizontal)});"));
+            statements.Add(
+                $"ExcelGenRuntime.SetColumnHorizontalAlignment(ws, {index}, " +
+                $"{GetHorizontalAlignmentExpression(horizontal)});");
         }
 
         if (column.VerticalAlignment is { } vertical)
         {
-            statements.Add(ParseStatement(
-                $"ExcelGenRuntime.SetColumnVerticalAlignment(ws, {column.ExcelIndex}, " +
-                $"{GetVerticalAlignmentExpression(vertical)});"));
+            statements.Add(
+                $"ExcelGenRuntime.SetColumnVerticalAlignment(ws, {index}, " +
+                $"{GetVerticalAlignmentExpression(vertical)});");
         }
     }
 
-    private static MethodDeclarationSyntax CreateApplyColumnVisibilityMethod(ExcelModel model)
+    public static List<string> CreateApplyColumnVisibilityStatements(ExcelModel model, bool hasChoices)
     {
-        var statements = new List<StatementSyntax>();
-        foreach (var column in model.Columns)
+        var statements = CreateColumnStatements(model, hasChoices, (column, index, statements) =>
         {
-            if (column.IsHidden is { } isHidden)
+            if (hasChoices)
             {
-                statements.Add(ParseStatement(
-                    $"ExcelGenRuntime.SetColumnHidden(ws, {column.ExcelIndex}, " +
-                    $"{GetBooleanLiteral(isHidden)});"));
+                var setting = $"settings.{GeneratorHelpers.EscapeKeyword(column.PropertyName)}.IsHidden";
+                statements.Add($"if ({setting}) ExcelGenRuntime.SetColumnHidden(ws, {index}, true);");
             }
-        }
+            else if (column.IsHidden is { } isHidden)
+            {
+                statements.Add(
+                    $"ExcelGenRuntime.SetColumnHidden(ws, {index}, " +
+                    $"{GetBooleanLiteral(isHidden)});");
+            }
+        });
 
-        return GeneratorHelpers.VoidMethod(
-            "ApplyColumnVisibility",
-            statements,
-            GeneratorHelpers.Parameter("ws", "ExcelWorksheet"));
+        return statements;
     }
 
     // Compares numeric values instead of members, because using an obsolete member would cause a compiler warning.

@@ -96,7 +96,7 @@ Name | Supported | Non-empty header text; defaults to the property name when omi
 Format | Supported | Excel number/date format, instead of the [default formats](#default-formats); empty explicit values produce a warning
 Width | Supported | Positive fixed width applied after automatic sizing
 Order | Supported | Positive, one-based explicit column position; omit it for implicit ordering
-IsHidden | Supported | Hide or explicitly show the entire generated column
+IsHidden | Supported | Hide or explicitly show the entire generated column. Readers can show it again; to leave a column out of the file, see [Column choices](ColumnChoices.md)
 HorizontalAlignment | Supported | Set horizontal alignment for the entire generated column
 VerticalAlignment | Supported | Set vertical alignment for the entire generated column
 TextColor | Supported | Set the text color of the cells below the header using `#RRGGBB`; see [Colors](#colors)

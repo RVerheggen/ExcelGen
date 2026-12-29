@@ -326,6 +326,20 @@ internal sealed class SheetWriter
     }
 
     /// <summary>
+    /// Writes the totals for an export where columns can be removed or hidden, so where the label goes is not known
+    /// before.
+    /// </summary>
+    public void WriteTotals(int row, int[] columns, string label)
+    {
+        if (!Array.Exists(_columns, static column => column?.Total != null))
+            return;
+
+        // The last row may have used another style, which does not know whether the column is hidden.
+        var first = Array.Find(columns, column => column > 0 && _columns[column]?.GetVariant(0).IsHidden == false);
+        WriteTotals(row, label.Length > 0 && first > 0 && _columns[first]!.Total == null ? first : 0, label);
+    }
+
+    /// <summary>
     /// Writes the totals of all rows between the header and this row. Without such rows, it writes nothing.
     /// </summary>
     public void WriteTotals(int row, int labelColumn, string label)

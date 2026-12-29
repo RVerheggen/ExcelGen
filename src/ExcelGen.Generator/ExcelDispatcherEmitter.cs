@@ -104,10 +104,12 @@ internal static class ExcelDispatcherEmitter
                 GeneratorHelpers.Parameter("items", $"{list}<{type.FullName}>"))
             .WithBody(Block(ParseStatement($"Runtime.{type.Name}_ExcelMapper.AddSheet(wb, sheetName, items);")));
 
+    public static string GetDefaultSheetName(ExcelTypeName type) =>
+        type.Name.Substring(0, Math.Min(type.Name.Length, MaximumSheetNameLength));
+
     private static MethodDeclarationSyntax CreateToExcelMethod(ExcelTypeName type, string nullable, string list)
     {
         var fullTypeName = type.FullName;
-        var defaultSheetName = type.Name.Substring(0, Math.Min(type.Name.Length, MaximumSheetNameLength));
         return MethodDeclaration(ParseTypeName("ExcelWorkbook"), "ToExcel")
             .AddModifiers(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword))
             .AddParameterListParameters(
@@ -119,7 +121,7 @@ internal static class ExcelDispatcherEmitter
                     .WithDefault(EqualsValueClause(LiteralExpression(SyntaxKind.NullLiteralExpression))))
             .WithBody(Block(
                 ParseStatement("var wb = new ExcelWorkbook();"),
-                ParseStatement($"Runtime.{type.Name}_ExcelMapper.AddSheet(wb, sheetName ?? \"{defaultSheetName}\", items);"),
+                ParseStatement($"Runtime.{type.Name}_ExcelMapper.AddSheet(wb, sheetName ?? \"{GetDefaultSheetName(type)}\", items);"),
                 ParseStatement("return wb;")));
     }
 }

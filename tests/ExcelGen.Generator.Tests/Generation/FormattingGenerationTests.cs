@@ -121,7 +121,7 @@ public class FormattingGenerationTests
         Assert.DoesNotContain("SetColumnHorizontalAlignment", source, StringComparison.Ordinal);
         Assert.DoesNotContain("SetColumnVerticalAlignment", source, StringComparison.Ordinal);
         Assert.DoesNotContain("SetColumnWrapText", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("SetColumnHidden", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("SetColumnHidden(ws, 1", source, StringComparison.Ordinal);
     }
 
     private static void AssertExecutionOrder(string source, params string[] statements)

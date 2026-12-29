@@ -22,6 +22,8 @@ internal sealed record ExcelModel(
     EquatableArray<ExcelConditionalStyle> RowStyles,
     EquatableArray<ExcelColumnModel> Columns)
 {
+    public bool HasTotals => Columns.Any(static column => column.Total != ExcelTotal.None);
+
     public static ExcelModel Create(INamedTypeSymbol type) =>
         new(
             ExcelTypeName.Create(type),
