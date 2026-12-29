@@ -28,6 +28,7 @@ ID | Severity | Meaning
 <a id="excelgen020"></a>EXCELGEN020 | Error | `Total` does not work for the type of the property, such as the sum of a text
 <a id="excelgen021"></a>EXCELGEN021 | Error | `IsLink` is set on a property that is not a `Uri`
 <a id="excelgen022"></a>EXCELGEN022 | Warning | `DateFormat` contains hours or seconds, which show as `00:00` because it is only used for dates without a time. Use `DateTimeFormat` for dates with a time
+<a id="excelgen023"></a>EXCELGEN023 | Error | Excel cannot read or calculate the [`Formula`](Formulas.md) of a column, or the column cannot have one. The message tells what is wrong
 
 Nullable numeric, date and time types support number formats. Unsupported nullable property types receive `EXCELGEN003` instead of an additional `EXCELGEN007`.
 

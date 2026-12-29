@@ -61,13 +61,16 @@ internal static class ExcelGenValidator
 
         isValid &= ValidateNullableFormatting(type, properties, diagnostics);
         isValid &= ValidateColumnNames(type, properties, diagnostics);
-        isValid &= ValidateColumnOrders(type, properties, diagnostics);
+        var hasValidOrders = ValidateColumnOrders(type, properties, diagnostics);
+        isValid &= hasValidOrders;
         isValid &= ValidateColumnWidths(type, properties, diagnostics);
         isValid &= ValidateColumnFormatting(type, properties, diagnostics);
         isValid &= ValidateNumberFormats(type, properties, diagnostics);
         isValid &= ValidateBooleanSettings(type, properties, diagnostics);
         isValid &= ValidateLinkSettings(type, properties, diagnostics);
         isValid &= ValidateTotals(type, properties, diagnostics);
+        if (hasValidOrders && properties.Any(static property => ExcelFormula.GetText(property) != null))
+            isValid &= ValidateFormulas(type, diagnostics);
         ValidateOrderGaps(type, properties, diagnostics);
         return isValid;
     }
@@ -634,6 +637,23 @@ internal static class ExcelGenValidator
         return ExcelTypeMetadata.IsBoolean(property.Type)
             ? "a bool also needs BooleanStyle = ExcelBooleanStyle.Number"
             : "it only works on numbers and TimeSpan";
+    }
+
+    private static bool ValidateFormulas(INamedTypeSymbol type, ICollection<DiagnosticInfo> diagnostics)
+    {
+        var isValid = true;
+        foreach (var (property, problem) in ExcelFormulaValidator.GetProblems(type))
+        {
+            diagnostics.Add(DiagnosticInfo.Create(
+                ExcelGenDiagnostics.InvalidFormula,
+                GetLocation(type, property),
+                property.Name,
+                type.Name,
+                problem));
+            isValid = false;
+        }
+
+        return isValid;
     }
 
     private static void ValidateOrderGaps(

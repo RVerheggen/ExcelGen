@@ -209,4 +209,13 @@ internal static class ExcelGenDiagnostics
             DiagnosticSeverity.Warning,
             isEnabledByDefault: true,
             helpLinkUri: HelpPage + "excelgen022");
+
+    public static readonly DiagnosticDescriptor InvalidFormula =
+        new("EXCELGEN023",
+            "Invalid formula",
+            "Property '{0}' on type '{1}' has a formula that cannot be used: {2}",
+            Category,
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true,
+            helpLinkUri: HelpPage + "excelgen023");
 }

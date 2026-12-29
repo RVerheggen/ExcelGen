@@ -92,6 +92,22 @@ public static partial class ExcelGenRuntime
     public static void CompleteRow(ExcelWorksheet worksheet, int row) => Unwrap(worksheet).CompleteRow(row);
 
     /// <summary>
+    /// Give the cells of an Excel column a formula, which is stored next to their value. The formula consists of the
+    /// texts with a cell of the same row between each of them. Without one of those columns, only the values remain.
+    /// </summary>
+    public static void SetColumnFormula(ExcelWorksheet worksheet, int col, string[] texts, int[] columns)
+    {
+        if (texts == null) throw new ArgumentNullException(nameof(texts));
+        if (columns == null) throw new ArgumentNullException(nameof(columns));
+        if (texts.Length != columns.Length + 1)
+            throw new ArgumentException("There must be one more text than there are columns.", nameof(texts));
+
+        // Removed columns have position zero.
+        if (Array.TrueForAll(columns, static column => column > 0))
+            Unwrap(worksheet).ConfigureColumn(col).Formula = new ColumnFormula(texts, columns);
+    }
+
+    /// <summary>
     /// Calculate a total for an Excel column, for use by the methods that write totals.
     /// </summary>
     public static void SetColumnTotal(ExcelWorksheet worksheet, int col, ExcelTotal total)

@@ -105,6 +105,7 @@ IsLink | Supported | Set to `false` to write a `Uri` as text instead of a [click
 BooleanStyle | Supported | Show a `bool` as `TrueFalse` (default), `Number` or `Checkbox`; see [Booleans](#booleans)
 TrueText, FalseText | Supported | Show a `bool` as your own texts; see [Booleans](#booleans)
 Total | Supported | Show the `Sum`, `Average`, `Count`, `Min` or `Max` below the data; see [Totals](#totals)
+Formula | Supported | Excel formula for the cells below the header, such as `{Price} * {Quantity}`; see [Formulas](Formulas.md)
 WrapText | Supported | Set to `true` or `false` to differ from the class; leave it out to follow the class
 
 ### Supported property types

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Microsoft.CodeAnalysis;
@@ -24,8 +25,10 @@ internal sealed record ExcelModel(
 {
     public bool HasTotals => Columns.Any(static column => column.Total != ExcelTotal.None);
 
-    public static ExcelModel Create(INamedTypeSymbol type) =>
-        new(
+    public static ExcelModel Create(INamedTypeSymbol type)
+    {
+        var columns = ExcelColumnOrdering.GetColumns(type);
+        return new ExcelModel(
             ExcelTypeName.Create(type),
             ExcelTypeMetadata.GetClassArgument(type, "FontName"),
             double.TryParse(
@@ -43,12 +46,13 @@ internal sealed record ExcelModel(
             IsEnabled(type, "AutoFilter"),
             ExcelTypeMetadata.GetClassArgument(type, "TotalLabel") ?? "Total",
             ExcelConditionalStyle.CreateAll(type),
-            new EquatableArray<ExcelColumnModel>(ExcelColumnOrdering.GetColumns(type).Select(column => CreateColumn(type, column))));
+            new EquatableArray<ExcelColumnModel>(columns.Select(column => CreateColumn(type, column, columns))));
+    }
 
     private static bool IsEnabled(INamedTypeSymbol type, string setting) =>
         bool.TryParse(ExcelTypeMetadata.GetClassArgument(type, setting), out var isEnabled) && isEnabled;
 
-    private static ExcelColumnModel CreateColumn(INamedTypeSymbol type, ExcelColumnInfo column)
+    private static ExcelColumnModel CreateColumn(INamedTypeSymbol type, ExcelColumnInfo column, IReadOnlyList<ExcelColumnInfo> columns)
     {
         var dateType = ExcelTypeMetadata.GetDateType(column.Property.Type);
         var hasOwnFormat = ExcelTypeMetadata.HasColumnArgument(column.Property, "Format");
@@ -78,7 +82,8 @@ internal sealed record ExcelModel(
                 : null,
             ExcelBooleanModel.Create(column.Property),
             dateType,
-            ExcelTypeMetadata.GetColumnTotal(column.Property));
+            ExcelTypeMetadata.GetColumnTotal(column.Property),
+            ExcelFormula.CreateModel(column.Property, columns));
     }
 
     private static string? GetDefaultFormat(INamedTypeSymbol type, ITypeSymbol propertyType, ExcelDateType dateType)

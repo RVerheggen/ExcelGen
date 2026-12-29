@@ -88,6 +88,13 @@ public sealed class ExcelColumnAttribute : Attribute
     public string? FalseText { get; set; }
 
     /// <summary>
+    /// Excel formula for the cells of this column, such as <c>{Price} * {Quantity}</c>. Names in braces are
+    /// properties with <see cref="ExcelColumnAttribute"/>, and stand for their cell in the same row. Use the English
+    /// names of functions, and commas between arguments. The value of the property itself is stored as the result.
+    /// </summary>
+    public string? Formula { get; set; }
+
+    /// <summary>
     /// What to calculate for this column in a totals row below the data.
     /// </summary>
     public ExcelTotal Total { get; set; } = ExcelTotal.None;

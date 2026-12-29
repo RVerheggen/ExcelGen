@@ -79,6 +79,14 @@ internal sealed class Utf8Writer : IDisposable
         _position += bytes.Length;
     }
 
+    /// <summary>Writes a part of a short piece of prepared XML.</summary>
+    public void Write(byte[] bytes, int start, int count)
+    {
+        EnsureSpace(count);
+        Buffer.BlockCopy(bytes, start, _buffer, _position, count);
+        _position += count;
+    }
+
     /// <summary>Writes a number or identifier and returns its length.</summary>
 #if NET8_0_OR_GREATER
     public int Write<T>(T value)
