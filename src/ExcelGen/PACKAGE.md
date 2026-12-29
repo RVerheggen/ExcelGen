@@ -39,6 +39,25 @@ workbook.SaveTo(stream);
 
 Your data is read when you save, so keep a database connection open until then. For smaller files that take longer to write, pass `CompressionLevel.Optimal` when saving.
 
+## Formulas
+
+Names in braces are other columns in the same row, and mistakes are compiler errors:
+
+```csharp
+[ExcelColumn(Formula = "{Price} * {Quantity}")]
+public decimal Amount => Price * Quantity;
+```
+
+## Different columns per export
+
+```csharp
+people.ToExcel(columns =>
+{
+    columns.Name.Header = "Employee";
+    columns.BirthDate.Remove();
+}).SaveAs("people.xlsx");
+```
+
 ## Rows straight from a database
 
 On .NET 8 and higher, rows can be written as they come in, so they are never in memory all at once:

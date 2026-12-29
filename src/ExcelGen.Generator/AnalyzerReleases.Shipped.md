@@ -36,3 +36,11 @@ EXCELGEN021 | ExcelGen | Error | IsLink is set on a property that is not a Uri
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
 EXCELGEN022 | ExcelGen | Warning | DateFormat shows a time
+
+## Release 1.3.0
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+EXCELGEN023 | ExcelGen | Error | Formula cannot be used
