@@ -34,7 +34,7 @@ Nullable numeric, date and time types support number formats. Unsupported nullab
 
 ## Quick fixes
 
-From version 1.3, editors can solve many of these problems for you. Click the underlined name, press `Ctrl+.` in Visual Studio or Visual Studio Code, and choose the fix:
+From version 1.3, editors can solve many of these problems for you. Click the underlined name, press `Ctrl+.` in Visual Studio or Visual Studio Code, or `Alt+Enter` in Rider, and choose the fix:
 
 Problem | Fix
 --------|----
